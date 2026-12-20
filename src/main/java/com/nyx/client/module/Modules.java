@@ -25,7 +25,7 @@ public final class Modules {
 				.option(Option.slider("horizontal_speed", "Horizontal Speed", "Speed of horizontal aim adjustment.", 0.1, 10.0, 0.1, 3.0, ""))
 				.option(Option.slider("max_angle", "Max Angle", "Max angle from your crosshair that a target can be, in degrees.", 5, 180, 1, 90, " deg"))
 				.option(Option.slider("distance", "Distance", "Max distance to a target.", 1.0, 8.0, 0.5, 4.5, "m"))
-				.option(Option.text("limit_items", "Limit to Items", "Only works while the held item is in this list. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>."))
+				.option(Option.toggle("limit_items", "Limit to Items", "Only aims while you hold an item in your hand. Off = aims with an empty hand too."))
 				.option(Option.mode("target_area", "Target Area", "Aim point on the target hitbox. CENTER: hitbox center. CLOSEST: closest point on the hitbox.", "CENTER", "CLOSEST"))
 				.option(Option.mode("target_mode", "Target Mode", "How to choose when there are several targets.", "DISTANCE", "YAW", "ARMOR", "THREAT", "HEALTH"))
 				.option(Option.toggle("target_players", "Target Players", "Treat players as valid targets.", true))

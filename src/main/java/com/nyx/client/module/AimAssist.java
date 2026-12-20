@@ -60,8 +60,10 @@ public final class AimAssist {
 			lockedTarget = null;
 		}
 
-		String limit = text(module, "limit_items");
-		if (!limit.isBlank() && !matchesList(player, limit)) return;
+		if (bool(module, "limit_items") && player.getMainHandStack().isEmpty()) {
+			lockedTarget = null;
+			return;
+		}
 
 		if (client.interactionManager.isBreakingBlock() && bool(module, "check_block_break")) {
 			String whitelist = text(module, "break_blocks_whitelist");

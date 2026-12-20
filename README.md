@@ -29,7 +29,7 @@ Moves your crosshair onto a target. Left click the card to turn it on. Right cli
 | Horizontal Speed | slider 0.1–10.0 | 3.0 | Speed of horizontal aim adjustment. |
 | Max Angle | slider 5–180 deg | 90 | Max angle from your crosshair to a target. |
 | Distance | slider 1–8 m | 4.5 | Max distance to a target. |
-| Limit to Items | text | empty | Only works while the held item is in this list. |
+| Limit to Items | toggle | off | On: only aims while you hold an item in your hand. |
 | Target Area | CENTER / CLOSEST | CENTER | Aim at the hitbox center or the closest point on the hitbox. |
 | Target Mode | DISTANCE / YAW / ARMOR / THREAT / HEALTH | DISTANCE | How to pick one target when there are several. |
 | Target Players | toggle | on | Allow players as targets. |
@@ -41,7 +41,7 @@ Moves your crosshair onto a target. Left click the card to turn it on. Right cli
 
 Text fields: click the box to edit. Type the text, then press Enter to save or Esc to cancel. Backspace deletes.
 
-Item lists (Break Blocks Whitelist and Limit to Items) are comma separated. Each entry can be:
+The Break Blocks Whitelist is comma separated. Each entry can be:
 
 - The item display name, for example `Diamond Sword`.
 - The item id, for example `diamond_sword` or `minecraft:diamond_sword`.
@@ -50,7 +50,7 @@ Item lists (Break Blocks Whitelist and Limit to Items) are comma separated. Each
 
 Legacy numeric item ids (like `35` or `35:14`) are not supported, because Minecraft 1.21.11 has no numeric item ids.
 
-An empty Limit to Items list means no limit. An empty Break Blocks Whitelist means AimAssist pauses on every block break while Check Block Break is on.
+An empty Break Blocks Whitelist means AimAssist pauses on every block break while Check Block Break is on.
 
 The other sections show "NO MODULES IN THIS SECTION".
 
