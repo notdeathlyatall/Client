@@ -26,48 +26,65 @@ import net.minecraft.util.math.Vec3d;
 
 /**
  * AimAssist: smoothly moves the player's aim onto a valid target.
+ * Runs once per rendered frame (frame mixin), so the motion is smooth at any FPS.
+ * The ease is exponential and uses the real frame time, so the speed is the same
+ * at 30, 60 or 240 FPS and the view never overshoots the target.
  * Runs on the client only. It does not send any packets by itself.
  */
 public final class AimAssist {
+	/** Ease rate in "close the whole angle per second" units at Smoothness 1 and 100. */
+	private static final double MIN_EASE_RATE = 1.2;
+	private static final double MAX_EASE_RATE = 17.2;
+	/** Frame time used for the first frame after a pause, and its allowed range. */
+	private static final double NOMINAL_FRAME_TIME = 1.0 / 144.0;
+	private static final double MIN_FRAME_TIME = 0.001;
+	private static final double MAX_FRAME_TIME = 0.05;
+	/** Small drop below the target eyes, in blocks. */
+	private static final double AIM_POINT_DROP = 0.05;
+
 	/** Target kept while the mouse button is held (Require Mouse Down). */
 	private static Entity lockedTarget;
+	private static long lastFrameNanos;
 
 	private AimAssist() {
 	}
 
-	public static void onTick(MinecraftClient client) {
+	/** Called once per rendered frame by the frame mixin, before the tick. */
+	public static void onFrame(MinecraftClient client) {
 		Module module = Modules.get(Modules.AIM_ASSIST);
 		if (module == null || !module.isEnabled()) {
-			lockedTarget = null;
+			reset();
 			return;
 		}
 
 		ClientPlayerEntity player = client.player;
 		ClientWorld world = client.world;
 		if (player == null || world == null || client.interactionManager == null
-				|| client.currentScreen != null || !player.isAlive() || player.isSpectator()) {
-			lockedTarget = null;
+				|| client.currentScreen != null || client.getOverlay() != null
+				|| !client.isWindowFocused()
+				|| !player.isAlive() || player.isSpectator()) {
+			reset();
 			return;
 		}
 
-		boolean requireMouse = bool(module, "require_mouse_down");
-		if (requireMouse) {
-			if (!client.options.attackKey.isPressed()) {
-				lockedTarget = null;
-				return;
-			}
-		} else {
+		if (bool(module, "require_mouse_down") && !client.options.attackKey.isPressed()) {
 			lockedTarget = null;
+			lastFrameNanos = 0;
+			return;
 		}
 
 		if (bool(module, "limit_items") && player.getMainHandStack().isEmpty()) {
 			lockedTarget = null;
+			lastFrameNanos = 0;
 			return;
 		}
 
 		if (client.interactionManager.isBreakingBlock() && bool(module, "check_block_break")) {
 			String whitelist = text(module, "break_blocks_whitelist");
-			if (whitelist.isBlank() || !matchesList(player, whitelist)) return;
+			if (whitelist.isBlank() || !matchesList(player, whitelist)) {
+				lastFrameNanos = 0;
+				return;
+			}
 		}
 
 		double maxDist = num(module, "distance");
@@ -79,10 +96,19 @@ public final class AimAssist {
 		} else {
 			target = findTarget(player, world, module, maxDist, maxAngle);
 		}
-		lockedTarget = requireMouse ? target : null;
-		if (target == null) return;
+		lockedTarget = bool(module, "require_mouse_down") ? target : null;
+		if (target == null) {
+			lastFrameNanos = 0;
+			return;
+		}
 
 		rotate(player, target, module);
+	}
+
+	/** Forgets the frame timer; the next frame eases with the nominal frame time. */
+	private static void reset() {
+		lockedTarget = null;
+		lastFrameNanos = 0;
 	}
 
 	/* ---------- target selection ---------- */
@@ -183,15 +209,18 @@ public final class AimAssist {
 				&& entity.getEquippedStack(EquipmentSlot.FEET).isEmpty();
 	}
 
+	/** The point on the target that the view moves towards. */
 	private static Vec3d aimPoint(Vec3d eye, LivingEntity target, String area) {
 		Box box = target.getBoundingBox();
-		if ("CLOSEST".equals(area)) {
-			return new Vec3d(
+		return switch (area) {
+			case "HEAD" -> new Vec3d(target.getX(), target.getEyeY() - AIM_POINT_DROP, target.getZ());
+			case "FEET" -> new Vec3d(box.getCenter().x, box.minY + AIM_POINT_DROP, box.getCenter().z);
+			case "CLOSEST" -> new Vec3d(
 					clamp(eye.x, box.minX, box.maxX),
 					clamp(eye.y, box.minY, box.maxY),
 					clamp(eye.z, box.minZ, box.maxZ));
-		}
-		return box.getCenter();
+			default -> box.getCenter(); // BODY
+		};
 	}
 
 	private static double[] anglesTo(Vec3d eye, Vec3d point) {
@@ -211,51 +240,58 @@ public final class AimAssist {
 		Vec3d aim = aimPoint(eye, (LivingEntity) target, mode(module, "target_area"));
 		double[] angles = anglesTo(eye, aim);
 
-		double yawDelta = MathHelper.wrapDegrees(angles[0] - player.getYaw());
-		double pitchDelta = MathHelper.wrapDegrees(angles[1] - player.getPitch());
+		float yawDelta = (float) MathHelper.wrapDegrees(angles[0] - player.getYaw());
+		float pitchDelta = (float) MathHelper.wrapDegrees(angles[1] - player.getPitch());
 
-		double hSpeed = num(module, "horizontal_speed");
-		double vSpeed = num(module, "vertical_speed");
-		if (bool(module, "strafe_increase") && isStrafing(player, target)) {
-			hSpeed *= 1.5;
-			vSpeed *= 1.5;
-		}
+		boolean aimbot = "AIMBOT".equals(mode(module, "mode"));
+		float fraction = aimbot ? 1.0f : (float) easeFraction(module, player, target);
 
-		boolean adaptive = "ADAPTIVE".equals(mode(module, "mode"));
-		float yawStep = step(adaptive, yawDelta, hSpeed);
-		player.setYaw(player.getYaw() + yawStep);
-
+		float newYaw = player.getYaw() + yawDelta * fraction;
+		float newPitch = player.getPitch();
 		if (bool(module, "aim_vertically")) {
-			float pitchStep = step(adaptive, pitchDelta, vSpeed);
-			player.setPitch(MathHelper.clamp(player.getPitch() + pitchStep, -90.0f, 90.0f));
+			newPitch = MathHelper.clamp(player.getPitch() + pitchDelta * fraction, -90.0f, 90.0f);
 		}
+
+		player.setYaw(newYaw);
+		player.setPitch(newPitch);
+		// The camera interpolates between the last two tick values; writing those too
+		// keeps the per-frame easing visible instead of stepping at 20 ticks per second.
+		player.lastYaw = newYaw;
+		player.lastPitch = newPitch;
 	}
 
-	/** One movement step in degrees for this tick. */
-	private static float step(boolean adaptive, double delta, double speed) {
-		if (adaptive) {
-			// Proportional: faster when far from the target, slower when close.
-			double factor = Math.min(1.0, 0.12 + speed * 0.05);
-			double limit = speed * 1.8;
-			return (float) Math.max(-limit, Math.min(limit, delta * factor));
+	/**
+	 * Part of the remaining angle to close this frame. Exponential easing slows down
+	 * as the view nears the target and never overshoots. The rate comes from the
+	 * Smoothness setting and the real frame time, so motion is frame rate independent.
+	 */
+	private static double easeFraction(Module module, ClientPlayerEntity player, Entity target) {
+		long now = System.nanoTime();
+		double frameTime = lastFrameNanos == 0L
+				? NOMINAL_FRAME_TIME
+				: (now - lastFrameNanos) / 1.0E9;
+		lastFrameNanos = now;
+		frameTime = MathHelper.clamp(frameTime, MIN_FRAME_TIME, MAX_FRAME_TIME);
+
+		double smoothness = MathHelper.clamp(num(module, "smoothness"), 1.0, 100.0);
+		double rate = MIN_EASE_RATE + (smoothness / 100.0) * (MAX_EASE_RATE - MIN_EASE_RATE);
+		if (bool(module, "strafe_increase") && isStrafing(player, target)) {
+			rate *= 1.5;
 		}
-		return (float) Math.max(-speed, Math.min(speed, delta));
+		return 1.0 - Math.exp(-rate * frameTime);
 	}
+
+	/* ---------- helpers ---------- */
 
 	private static boolean isStrafing(ClientPlayerEntity player, Entity target) {
+		if (player == null) return false;
 		PlayerInput input = player.input.playerInput;
 		if (input != null && (input.left() || input.right())) return true;
+		if (target == null) return false;
 		Vec3d velocity = target.getVelocity();
 		return Math.hypot(velocity.x, velocity.z) > 0.1;
 	}
 
-	/* ---------- item lists ---------- */
-
-	/**
-	 * Checks a comma separated list against the item in the main hand and the selected hotbar slot.
-	 * Supports display names, item ids, and the terms swords, shovels, axes, pickaxes, blocks, hand, food,
-	 * and "slot <number>".
-	 */
 	private static boolean matchesList(ClientPlayerEntity player, String list) {
 		ItemStack stack = player.getMainHandStack();
 		int selectedSlot = player.getInventory().getSelectedSlot() + 1;
@@ -306,8 +342,6 @@ public final class AimAssist {
 		}
 		return false;
 	}
-
-	/* ---------- helpers ---------- */
 
 	private static double clamp(double value, double min, double max) {
 		return Math.max(min, Math.min(max, value));

@@ -19,18 +19,17 @@ Moves your crosshair onto a target. Left click the card to turn it on. Right cli
 
 | Setting | Type | Default | What it does |
 |---------|------|---------|--------------|
-| Mode | SIMPLE / ADAPTIVE | SIMPLE | SIMPLE: light smooth aim. ADAPTIVE: tracks with adaptive speed. |
+| Mode | SMOOTH / AIMBOT | SMOOTH | SMOOTH: eases the view to the target, slows down when close. AIMBOT: snaps straight onto the target. |
 | Require Mouse Down | toggle | off | Only works while you hold left mouse button. The first target stays locked until you release it. |
 | Strafe Increase | toggle | off | Faster aim while you or the target strafe. |
 | Check Block Break | toggle | off | Pauses while you break blocks, unless the held item is in the Break Blocks Whitelist. |
 | Break Blocks Whitelist | text | empty | Items that keep AimAssist on while breaking blocks. |
 | Aim Vertically | toggle | on | Also moves your pitch. |
-| Vertical Speed | slider 0.1–10.0 | 3.0 | Speed of vertical aim adjustment. |
-| Horizontal Speed | slider 0.1–10.0 | 3.0 | Speed of horizontal aim adjustment. |
+| Smoothness | slider 1–100 | 40 | How fast the view closes the angle. Low = slow and smooth, high = fast. |
 | Max Angle | slider 5–180 deg | 90 | Max angle from your crosshair to a target. |
 | Distance | slider 1–8 m | 4.5 | Max distance to a target. |
 | Limit to Items | toggle | off | On: only aims while you hold an item in your hand. |
-| Target Area | CENTER / CLOSEST | CENTER | Aim at the hitbox center or the closest point on the hitbox. |
+| Target Area | HEAD / BODY / FEET / CLOSEST | HEAD | Where the view aims on the target. |
 | Target Mode | DISTANCE / YAW / ARMOR / THREAT / HEALTH | DISTANCE | How to pick one target when there are several. |
 | Target Players | toggle | on | Allow players as targets. |
 | Target Mobs | toggle | on | Allow hostile mobs as targets. |
