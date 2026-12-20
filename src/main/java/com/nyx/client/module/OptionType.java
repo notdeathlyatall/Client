@@ -4,5 +4,6 @@ public enum OptionType {
 	TOGGLE,
 	SLIDER,
 	MODE,
-	TEXT
+	TEXT,
+	NUMBER
 }

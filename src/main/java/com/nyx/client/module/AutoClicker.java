@@ -164,15 +164,17 @@ public final class AutoClicker {
 			return;
 		}
 
-		int low = (int) MathHelper.clamp(num(module, "cps_min"), 1.0, 20.0);
-		int high = (int) MathHelper.clamp(num(module, "cps_max"), low, 20.0);
+		// Each button has its own typed CPS range (1 to 150).
+		boolean leftButton = clicker.button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
+		String prefix = leftButton ? "left_cps" : "right_cps";
+		int low = (int) MathHelper.clamp(numOpt(module, prefix + "_min"), 1.0, 150.0);
+		int high = (int) MathHelper.clamp(numOpt(module, prefix + "_max"), low, 150.0);
 
 		if (!clicker.started) {
 			clicker.start(low, now);
 		}
 		clicker.ramp(now, low, high);
 
-		boolean leftButton = clicker.button == GLFW.GLFW_MOUSE_BUTTON_LEFT;
 		// Left clicks may fill the tick's attack loop; right clicks are limited to one
 		// action per tick, which is the fastest vanilla processes item use.
 		int budget = leftButton ? MAX_CLICKS_PER_FRAME : 1;
@@ -329,6 +331,11 @@ public final class AutoClicker {
 	private static double num(Module module, String optionId) {
 		Option o = module.getOption(optionId);
 		return o == null ? 0 : o.getValue();
+	}
+
+	private static double numOpt(Module module, String optionId) {
+		Option o = module.getOption(optionId);
+		return o == null ? 0 : o.getNumberValue();
 	}
 
 	private static String mode(Module module, String optionId) {

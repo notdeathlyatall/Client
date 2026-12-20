@@ -140,7 +140,7 @@ public class ClickGuiScreen extends Screen {
 			case TOGGLE -> 18;
 			case SLIDER -> 26;
 			case MODE -> 20;
-			case TEXT -> 34;
+			case TEXT, NUMBER -> 34;
 		};
 	}
 
@@ -552,6 +552,18 @@ public class ClickGuiScreen extends Screen {
 				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
 						(empty && !editing) ? PURPLE_DIM : TEXT, false);
 			}
+			case NUMBER -> {
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, MUTED, false);
+				int bx = x + 2, by = y + 14, bw = w - 4, bh = 16;
+				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? PURPLE_HI : (hover ? LINE2 : LINE));
+				ctx.fill(bx, by, bx + bw, by + bh, 0xFF0A0412);
+				String shown = o.getText();
+				boolean empty = shown.isEmpty();
+				if (empty && !editing) shown = "TYPE " + (long) o.getMin() + "-" + (long) o.getMax();
+				if (editing) shown = shown + "_";
+				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
+						(empty && !editing) ? PURPLE_DIM : TEXT, false);
+			}
 		}
 	}
 
@@ -565,6 +577,10 @@ public class ClickGuiScreen extends Screen {
 
 	private void finishEditing() {
 		if (editingOption != null) {
+			if (editingOption.getType() == OptionType.NUMBER) {
+				// Snap the typed number back into its range.
+				editingOption.setText(String.valueOf((long) Math.round(editingOption.getNumberValue())));
+			}
 			editingOption = null;
 			NyxClient.saveAll();
 		}
@@ -749,7 +765,7 @@ public class ClickGuiScreen extends Screen {
 						draggingOption = o;
 						setOptionSliderFromMouse(o, r, mx);
 					}
-					case TEXT -> {
+					case TEXT, NUMBER -> {
 						if (editingOption != o) startEditing(o);
 					}
 				}
@@ -840,9 +856,15 @@ public class ClickGuiScreen extends Screen {
 			int cp = input.codepoint();
 			boolean printable = cp >= 32 && cp != 127 && input.isValidChar();
 			if (printable) {
-				String text = editingOption.getText();
-				if (text.length() < 200) {
-					editingOption.setText(text + new String(Character.toChars(cp)));
+				String ch = new String(Character.toChars(cp));
+				if (editingOption.getType() == OptionType.NUMBER) {
+					// Number fields take digits only, three of them (the max is 150).
+					if (ch.charAt(0) >= '0' && ch.charAt(0) <= '9'
+							&& editingOption.getText().length() < 3) {
+						editingOption.setText(editingOption.getText() + ch);
+					}
+				} else if (editingOption.getText().length() < 200) {
+					editingOption.setText(editingOption.getText() + ch);
 				}
 			}
 			return true;

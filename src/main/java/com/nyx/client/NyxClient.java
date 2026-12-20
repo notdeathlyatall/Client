@@ -95,7 +95,7 @@ public class NyxClient implements ClientModInitializer {
 						String mode = cfg.modes.get(key);
 						if (mode != null) o.setMode(mode);
 					}
-					case TEXT -> {
+					case TEXT, NUMBER -> {
 						String value = cfg.texts.get(key);
 						if (value != null) o.setText(value);
 					}
@@ -118,7 +118,7 @@ public class NyxClient implements ClientModInitializer {
 					case TOGGLE -> cfg.toggles.put(key, o.isEnabled());
 					case SLIDER -> cfg.sliders.put(key, o.getValue());
 					case MODE -> cfg.modes.put(key, o.getMode());
-					case TEXT -> cfg.texts.put(key, o.getText());
+					case TEXT, NUMBER -> cfg.texts.put(key, o.getText());
 				}
 			}
 		}

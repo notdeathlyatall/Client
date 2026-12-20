@@ -53,7 +53,7 @@ An empty Break Blocks Whitelist means AimAssist pauses on every block break whil
 
 ### Combat — AutoClicker
 
-Generates clicks while you hold a mouse button. The rate stays between Min CPS and Max CPS and follows a ladder: it climbs one CPS per step to the max, then eases back down, with small random timing noise on every click. The card shows the live click rate of the last second.
+Generates clicks while you hold a mouse button. The rate stays between the Min CPS and Max CPS of that button (left and right have their own settings) and follows a ladder: it climbs one CPS per step to the max, then eases back down, with small random timing noise on every click. The card shows the live click rate of the last second.
 
 | Setting | Type | Default | What it does |
 |---------|------|---------|--------------|
@@ -61,8 +61,10 @@ Generates clicks while you hold a mouse button. The rate stays between Min CPS a
 | Right Click | toggle | off | Also generates right clicks while you hold the use button. |
 | Hold to Click | toggle | on | Only clicks while you hold down the mouse button. |
 | Trigger Mode | toggle | off | Clicks only when your cursor is hovering over an entity. |
-| Min CPS | slider 1–20 | 8 | Slowest click rate. |
-| Max CPS | slider 1–20 | 12 | Fastest click rate. |
+| Left Min CPS | number 1–150 | 8 | Slowest left click rate. Click the box and type a number. |
+| Left Max CPS | number 1–150 | 12 | Fastest left click rate. |
+| Right Min CPS | number 1–150 | 8 | Slowest right click rate. |
+| Right Max CPS | number 1–150 | 12 | Fastest right click rate. Minecraft only uses items about 20 times a second, so higher right CPS sends clicks the game cannot all use. |
 | Randomization | NORMAL / EXTRA / EXTRA+ | NORMAL | NORMAL: small random timing noise. EXTRA: more noise plus short human-like pauses. EXTRA+: the strongest noise and longer pauses. |
 | Jitter | toggle | off | Moves your view a little on every click, like human jitter clicking. |
 | Break Blocks | toggle | on | Pauses clicking while you break a block. |

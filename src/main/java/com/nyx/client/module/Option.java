@@ -71,6 +71,12 @@ public class Option {
 		return new Option(id, name, description, OptionType.TEXT, 0, 0, 0, 0, "", null, false, defaultText);
 	}
 
+	public static Option number(String id, String name, String description,
+			double min, double max, double defaultValue) {
+		return new Option(id, name, description, OptionType.NUMBER, min, max, 1, defaultValue, "",
+				null, false, String.valueOf((long) defaultValue));
+	}
+
 	public String getId() {
 		return id;
 	}
@@ -182,5 +188,16 @@ public class Option {
 
 	public void setText(String text) {
 		this.text = text == null ? "" : text;
+	}
+
+	/** The typed number, clamped to the range. Falls back to the default when blank or not a number. */
+	public double getNumberValue() {
+		String t = text == null ? "" : text.trim();
+		double fallback = Math.max(min, Math.min(max, defaultValue));
+		try {
+			return Math.max(min, Math.min(max, Double.parseDouble(t)));
+		} catch (NumberFormatException e) {
+			return fallback;
+		}
 	}
 }
