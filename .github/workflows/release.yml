@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (for example v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+      jar_name:
+        description: 'Name of the jar file (for example nyx-1.0.0.jar)'
+        required: true
+        default: 'nyx-1.0.0.jar'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build
+        run: ./gradlew --console=plain build
+
+      - name: Prepare jar
+        env:
+          JAR_NAME: ${{ inputs.jar_name }}
+        run: |
+          mkdir -p release
+          JAR="$JAR_NAME"
+          case "$JAR" in
+            *.jar) ;;
+            *) JAR="$JAR.jar" ;;
+          esac
+          SRC=$(ls build/libs/nyx-*.jar | grep -v -- '-sources' | grep -v -- '-dev' | head -n 1)
+          cp "$SRC" "release/$JAR"
+          echo "JAR_PATH=release/$JAR" >> "$GITHUB_ENV"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: ${{ inputs.tag }}
+          files: ${{ env.JAR_PATH }}
+          generate_release_notes: true
