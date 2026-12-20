@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "nyx",
+	"version": "${version}",
+	"name": "NYX Click GUI",
+	"description": "Pixelated purple and black click GUI. Opens with Right Alt. Has sections, modules and a setting to change the menu key.",
+	"authors": [
+		"notdeathlyatall"
+	],
+	"license": "GPL-3.0-only",
+	"icon": "assets/nyx/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"com.nyx.client.NyxClient"
+		]
+	},
+	"mixins": [
+		"nyx.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}
