@@ -5,10 +5,13 @@ package com.nyx.client.module;
  */
 public enum Category {
 	COMBAT("COMBAT"),
-	MOVEMENT("MOVEMENT"),
-	PLAYER("PLAYER"),
 	RENDER("RENDER"),
-	MISC("MISC");
+	UTILITY("UTILITY"),
+	WORLD("WORLD"),
+	INVENTORY("INVENTORY"),
+	NETWORK("NETWORK"),
+	MINIGAMES("MINIGAMES"),
+	OTHER("OTHER");
 
 	public final String title;
 

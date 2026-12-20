@@ -44,6 +44,7 @@ public final class ConfigManager {
 				if (loaded.toggles == null) loaded.toggles = new java.util.LinkedHashMap<>();
 				if (loaded.sliders == null) loaded.sliders = new java.util.LinkedHashMap<>();
 				if (loaded.modes == null) loaded.modes = new java.util.LinkedHashMap<>();
+				if (loaded.texts == null) loaded.texts = new java.util.LinkedHashMap<>();
 				if (loaded.menuKey < 0) loaded.menuKey = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT;
 				config = loaded;
 			}

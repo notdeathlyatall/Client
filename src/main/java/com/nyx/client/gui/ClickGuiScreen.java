@@ -12,10 +12,13 @@ import com.nyx.client.module.Category;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
+import com.nyx.client.module.Option;
+import com.nyx.client.module.OptionType;
 
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
@@ -69,14 +72,23 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
+	private record SettingRect(Module module, Option option, int x, int y, int w, int h) {
+		boolean contains(double mx, double my) {
+			return mx >= x && mx < x + w && my >= y && my < y + h;
+		}
+	}
+
 	private final List<Tab> tabs = new ArrayList<>();
 	private final List<Rect> navRects = new ArrayList<>();
 	private final List<Card> cards = new ArrayList<>();
+	private final List<SettingRect> settingRects = new ArrayList<>();
 
 	private Category category = Category.COMBAT;
 	private boolean showingSettings = false;
 	private boolean listening = false;
 	private Module dragging = null;
+	private Option draggingOption = null;
+	private Option editingOption = null;
 	private double scroll = 0;
 	private double maxScroll = 0;
 
@@ -102,8 +114,10 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public void removed() {
+		finishEditing();
 		listening = false;
 		dragging = null;
+		draggingOption = null;
 		super.removed();
 	}
 
@@ -120,7 +134,25 @@ public class ClickGuiScreen extends Screen {
 
 	/* ---------- layout ---------- */
 
+	private static int optionHeight(Option o) {
+		return switch (o.getType()) {
+			case TOGGLE -> 18;
+			case SLIDER -> 26;
+			case MODE -> 20;
+			case TEXT -> 34;
+		};
+	}
+
 	private static int cardHeight(Module m) {
+		if (!m.getSettings().isEmpty()) {
+			int h = 28;
+			if (m.isEnabled()) {
+				h += 4;
+				for (Option o : m.getSettings()) h += optionHeight(o);
+				h += 4;
+			}
+			return h;
+		}
 		return switch (m.getType()) {
 			case TOGGLE -> 42;
 			case SLIDER -> 54;
@@ -157,6 +189,7 @@ public class ClickGuiScreen extends Screen {
 		navRects.add(new Rect(sidebarX, footerY - 8 - 22, sidebarW, 22));
 
 		cards.clear();
+		settingRects.clear();
 		maxScroll = 0;
 		rebindRect = new Rect(0, 0, 0, 0);
 		resetRect = new Rect(0, 0, 0, 0);
@@ -199,6 +232,16 @@ public class ClickGuiScreen extends Screen {
 				Module m = mods.get(idx);
 				int x = innerX + col * (cardW + gap);
 				cards.add(new Card(m, x, y, cardW, cardHeight(m)));
+				if (!m.getSettings().isEmpty() && m.isEnabled()) {
+					int ox = x + 6;
+					int ow = cardW - 12;
+					int oy = y + 32;
+					for (Option o : m.getSettings()) {
+						int oh = optionHeight(o);
+						settingRects.add(new SettingRect(m, o, ox, oy, ow, oh));
+						oy += oh;
+					}
+				}
 			}
 			y += rowHeights[r] + gap;
 		}
@@ -320,7 +363,8 @@ public class ClickGuiScreen extends Screen {
 	private void drawContent(DrawContext ctx, int mouseX, int mouseY) {
 		// Header
 		String title = showingSettings ? "SETTINGS" : category.title;
-		String sub = showingSettings ? "CLIENT CONFIG" : Modules.byCategory(category).size() + " MODULES";
+		int count = Modules.byCategory(category).size();
+		String sub = showingSettings ? "CLIENT CONFIG" : count + (count == 1 ? " MODULE" : " MODULES");
 		drawBold(ctx, title, contentX + 12, bodyTop + 9, PURPLE_HI, true);
 		ctx.drawText(textRenderer, sub, contentRight - 12 - textRenderer.getWidth(sub), bodyTop + 10, MUTED, false);
 		ctx.fill(contentX + 10, bodyTop + 22, contentRight - 10, bodyTop + 24, LINE);
@@ -334,9 +378,15 @@ public class ClickGuiScreen extends Screen {
 		ctx.enableScissor(contentX, listTop, contentRight, listBottom);
 		for (Card c : cards) {
 			boolean hover = inList(mouseX, mouseY) && c.contains(mouseX, mouseY);
-			drawCard(ctx, c, hover);
+			drawCard(ctx, c, hover, mouseX, mouseY);
 		}
 		ctx.disableScissor();
+
+		if (cards.isEmpty()) {
+			String empty = "NO MODULES IN THIS SECTION";
+			ctx.drawText(textRenderer, empty, contentX + (contentRight - contentX - textRenderer.getWidth(empty)) / 2,
+					listTop + Math.max(8, (listBottom - listTop) / 2 - 6), MUTED, false);
+		}
 
 		// Scrollbar
 		if (maxScroll > 0) {
@@ -351,7 +401,7 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
-	private void drawCard(DrawContext ctx, Card c, boolean hover) {
+	private void drawCard(DrawContext ctx, Card c, boolean hover, int mouseX, int mouseY) {
 		Module m = c.module;
 		boolean on = m.getType() == ModuleType.TOGGLE && m.isEnabled();
 
@@ -361,6 +411,18 @@ public class ClickGuiScreen extends Screen {
 		ctx.fill(c.x, c.y, c.x + c.w, c.y + c.h, on ? PURPLE : (hover ? LINE2 : LINE));
 		ctx.fill(c.x + 2, c.y + 2, c.x + c.w - 2, c.y + c.h - 2, on ? 0xFF150A24 : PANEL2);
 		if (on) ctx.fill(c.x + 2, c.y + 2, c.x + 4, c.y + c.h - 2, PURPLE);
+
+		if (!m.getSettings().isEmpty()) {
+			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? WHITE : TEXT, true);
+			drawToggleSwitch(ctx, c, on);
+			ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 17, MUTED, false);
+			if (m.isEnabled()) {
+				for (SettingRect r : settingRects) {
+					if (r.module == m) drawOption(ctx, r, mouseX, mouseY);
+				}
+			}
+			return;
+		}
 
 		drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? WHITE : TEXT, true);
 
@@ -408,6 +470,97 @@ public class ClickGuiScreen extends Screen {
 				String arrows = "< >";
 				ctx.drawText(textRenderer, arrows, bx + bw - 5 - textRenderer.getWidth(arrows), by + 3, MUTED, false);
 			}
+		}
+	}
+
+	private void drawToggleSwitch(DrawContext ctx, Card c, boolean on) {
+		int sw = 22, sh = 11;
+		int sx = c.x + c.w - 8 - sw;
+		int sy = c.y + 6;
+		ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, on ? PURPLE_HI : BLACK);
+		ctx.fill(sx, sy, sx + sw, sy + sh, on ? PURPLE_LO : OFF);
+		int kx = on ? sx + sw - 3 - 7 : sx + 3;
+		int ky = sy + 2;
+		ctx.fill(kx - 1, ky - 1, kx + 8, ky + 8, BLACK);
+		ctx.fill(kx, ky, kx + 7, ky + 7, on ? WHITE : MUTED);
+		ctx.fill(kx, ky, kx + 7, ky + 1, on ? PURPLE_HI : 0xFFCDBBE6);
+	}
+
+	private String fitText(String text, int width) {
+		if (textRenderer == null) return text;
+		if (textRenderer.getWidth(text) <= width) return text;
+		String s = text;
+		while (s.length() > 0 && textRenderer.getWidth(s + "..") > width) {
+			s = s.substring(0, s.length() - 1);
+		}
+		return s + "..";
+	}
+
+	private void drawOption(DrawContext ctx, SettingRect r, int mouseX, int mouseY) {
+		Option o = r.option;
+		boolean hover = inList(mouseX, mouseY) && r.contains(mouseX, mouseY);
+		boolean editing = o == editingOption;
+		int x = r.x, y = r.y, w = r.w;
+
+		switch (o.getType()) {
+			case TOGGLE -> {
+				boolean on = o.isEnabled();
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 5, on ? TEXT : MUTED, false);
+				int bx = x + w - 12, by = y + 4;
+				ctx.fill(bx - 1, by - 1, bx + 10, by + 10, on ? PURPLE_HI : (hover ? LINE2 : LINE));
+				ctx.fill(bx, by, bx + 9, by + 9, on ? PURPLE : OFF);
+				if (on) ctx.fill(bx + 2, by + 2, bx + 7, by + 7, PURPLE_HI);
+			}
+			case MODE -> {
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 6, MUTED, false);
+				String arrows = "< >";
+				int aw = textRenderer.getWidth(arrows);
+				ctx.drawText(textRenderer, arrows, x + w - 2 - aw, y + 6, MUTED, false);
+				String value = o.getMode();
+				ctx.drawText(textRenderer, value, x + w - 2 - aw - 4 - textRenderer.getWidth(value), y + 6,
+						hover ? PURPLE_HI : TEXT, true);
+			}
+			case SLIDER -> {
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 4, MUTED, false);
+				String val = o.formatValue();
+				ctx.drawText(textRenderer, val, x + w - 2 - textRenderer.getWidth(val), y + 4, PURPLE_HI, true);
+				int tx = x + 2, tw = w - 4, ty = y + 17, th = 5;
+				ctx.fill(tx - 1, ty - 1, tx + tw + 1, ty + th + 1, BLACK);
+				ctx.fill(tx, ty, tx + tw, ty + th, LINE2);
+				double ratio = (o.getValue() - o.getMin()) / (o.getMax() - o.getMin());
+				int fillW = (int) Math.round(tw * ratio);
+				if (fillW > 0) ctx.fill(tx, ty, tx + fillW, ty + th, PURPLE_LO);
+				int kx = tx + (int) Math.round((tw - 3) * ratio);
+				ctx.fill(kx - 1, ty - 3, kx + 4, ty + th + 3, BLACK);
+				ctx.fill(kx, ty - 2, kx + 3, ty + th + 2, hover ? PURPLE_HI : PURPLE);
+			}
+			case TEXT -> {
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, MUTED, false);
+				int bx = x + 2, by = y + 14, bw = w - 4, bh = 16;
+				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? PURPLE_HI : (hover ? LINE2 : LINE));
+				ctx.fill(bx, by, bx + bw, by + bh, 0xFF0A0412);
+				String shown = o.getText();
+				boolean empty = shown.isEmpty();
+				if (empty && !editing) shown = "CLICK TO EDIT";
+				if (editing) shown = shown + "_";
+				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
+						(empty && !editing) ? PURPLE_DIM : TEXT, false);
+			}
+		}
+	}
+
+	private void startEditing(Option o) {
+		finishEditing();
+		editingOption = o;
+		listening = false;
+		dragging = null;
+		draggingOption = null;
+	}
+
+	private void finishEditing() {
+		if (editingOption != null) {
+			editingOption = null;
+			NyxClient.saveAll();
 		}
 	}
 
@@ -474,6 +627,12 @@ public class ClickGuiScreen extends Screen {
 		ctx.fill(left + 9, footerY + 8, left + 13, footerY + 12, on ? PURPLE : PURPLE_DIM);
 		ctx.drawText(textRenderer, "READY", left + 18, footerY + 6, MUTED, false);
 
+		if (editingOption != null) {
+			String hint = "TEXT // ENTER = DONE  ESC = CANCEL";
+			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, PURPLE_HI, false);
+			return;
+		}
+
 		String keybind = "KEYBIND: " + keyName(ConfigManager.get().menuKey);
 		ctx.drawText(textRenderer, keybind, right - 10 - textRenderer.getWidth(keybind), footerY + 6, MUTED, false);
 	}
@@ -491,6 +650,17 @@ public class ClickGuiScreen extends Screen {
 
 		double mx = click.x();
 		double my = click.y();
+
+		if (editingOption != null) {
+			boolean onEditor = false;
+			for (SettingRect r : settingRects) {
+				if (r.option == editingOption && r.contains(mx, my)) {
+					onEditor = true;
+					break;
+				}
+			}
+			if (!onEditor) finishEditing();
+		}
 
 		// Click outside the window closes the menu.
 		boolean inWindow = mx >= winX && mx < winX + winW && my >= winY && my < winY + winH;
@@ -537,9 +707,32 @@ public class ClickGuiScreen extends Screen {
 		}
 
 		if (inList(mx, my)) {
+			for (SettingRect r : settingRects) {
+				if (!r.contains(mx, my)) continue;
+				Option o = r.option;
+				switch (o.getType()) {
+					case TOGGLE -> {
+						o.toggle();
+						NyxClient.saveAll();
+					}
+					case MODE -> {
+						o.cycleMode();
+						NyxClient.saveAll();
+					}
+					case SLIDER -> {
+						draggingOption = o;
+						setOptionSliderFromMouse(o, r, mx);
+					}
+					case TEXT -> {
+						if (editingOption != o) startEditing(o);
+					}
+				}
+				return true;
+			}
 			for (Card c : cards) {
 				if (!c.contains(mx, my)) continue;
 				Module m = c.module;
+				if (!m.getSettings().isEmpty() && my > c.y + 28) continue;
 				switch (m.getType()) {
 					case TOGGLE -> {
 						m.toggle();
@@ -562,6 +755,15 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+		if (draggingOption != null) {
+			updateLayout();
+			for (SettingRect r : settingRects) {
+				if (r.option == draggingOption) {
+					setOptionSliderFromMouse(draggingOption, r, click.x());
+					return true;
+				}
+			}
+		}
 		if (dragging != null) {
 			updateLayout();
 			for (Card c : cards) {
@@ -576,6 +778,11 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(Click click) {
+		if (draggingOption != null) {
+			draggingOption = null;
+			NyxClient.saveAll();
+			return true;
+		}
 		if (dragging != null) {
 			dragging = null;
 			NyxClient.saveAll();
@@ -602,7 +809,43 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	@Override
+	public boolean charTyped(CharInput input) {
+		if (editingOption != null) {
+			int cp = input.codepoint();
+			boolean printable = cp >= 32 && cp != 127 && input.isValidChar();
+			if (printable) {
+				String text = editingOption.getText();
+				if (text.length() < 200) {
+					editingOption.setText(text + new String(Character.toChars(cp)));
+				}
+			}
+			return true;
+		}
+		return super.charTyped(input);
+	}
+
+	@Override
 	public boolean keyPressed(KeyInput input) {
+		if (editingOption != null) {
+			if (input.isEscape()) {
+				finishEditing();
+				return true;
+			}
+			int key = input.key();
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				finishEditing();
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				String text = editingOption.getText();
+				if (!text.isEmpty()) {
+					editingOption.setText(text.substring(0, text.length() - 1));
+				}
+				return true;
+			}
+			return true;
+		}
+
 		if (input.isEscape()) {
 			if (listening) {
 				listening = false;
@@ -621,5 +864,13 @@ public class ClickGuiScreen extends Screen {
 			return true;
 		}
 		return super.keyPressed(input);
+	}
+
+	private void setOptionSliderFromMouse(Option o, SettingRect r, double mx) {
+		int tx = r.x + 2;
+		int tw = r.w - 4;
+		double ratio = (mx - (tx + 1)) / Math.max(1, tw - 2);
+		ratio = Math.max(0, Math.min(1, ratio));
+		o.setValue(o.getMin() + ratio * (o.getMax() - o.getMin()));
 	}
 }

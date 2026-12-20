@@ -8,39 +8,32 @@ import java.util.List;
  * Every module of the client, grouped by section.
  */
 public final class Modules {
-	public static final String FULLBRIGHT = "fullbright";
-	public static final String HUD_STYLE = "hud_style";
+	public static final String AIM_ASSIST = "aim_assist";
 
 	private static final List<Module> ALL = new ArrayList<>();
 
 	static {
 		// COMBAT
-		ALL.add(Module.toggle("kill_aura", "Kill Aura", "Hits nearby entities.", Category.COMBAT));
-		ALL.add(Module.slider("reach", "Reach", "Sets your hit range.", Category.COMBAT, 3.0, 6.0, 0.1, 4.2, "m"));
-		ALL.add(Module.toggle("criticals", "Criticals", "Turns hits into critical hits.", Category.COMBAT));
-		ALL.add(Module.slider("auto_clicker", "Auto Clicker", "Clicks for you.", Category.COMBAT, 1, 20, 1, 9, " cps"));
-
-		// MOVEMENT
-		ALL.add(Module.toggle("sprint", "Sprint", "Always sprint.", Category.MOVEMENT));
-		ALL.add(Module.toggle("flight", "Flight", "Lets you fly in survival.", Category.MOVEMENT));
-		ALL.add(Module.slider("speed", "Speed", "Boosts your walk speed.", Category.MOVEMENT, 1.0, 10.0, 0.5, 3.0, "x"));
-		ALL.add(Module.toggle("no_fall", "No Fall", "Cancels fall damage.", Category.MOVEMENT));
-
-		// PLAYER
-		ALL.add(Module.toggle("auto_tool", "Auto Tool", "Swaps to the best tool.", Category.PLAYER));
-		ALL.add(Module.toggle("fast_place", "Fast Place", "Removes the place delay.", Category.PLAYER));
-		ALL.add(Module.toggle("inventory_walk", "Inventory Walk", "Walk with the inventory open.", Category.PLAYER));
-
-		// RENDER
-		ALL.add(Module.toggle(FULLBRIGHT, "Fullbright", "Lights up dark areas.", Category.RENDER));
-		ALL.add(Module.toggle("esp", "ESP", "Outlines entities.", Category.RENDER));
-		ALL.add(Module.toggle("tracers", "Tracers", "Draws lines to entities.", Category.RENDER));
-		ALL.add(Module.mode(HUD_STYLE, "HUD Style", "Shows active modules on screen.", Category.RENDER, "MINIMAL", "FULL", "OFF"));
-
-		// MISC
-		ALL.add(Module.toggle("anti_afk", "Anti AFK", "Keeps you from timing out.", Category.MISC));
-		ALL.add(Module.toggle("spammer", "Spammer", "Repeats a chat message.", Category.MISC));
-		ALL.add(Module.toggle("fake_player", "Fake Player", "Spawns a dummy player.", Category.MISC));
+		ALL.add(Module.toggle(AIM_ASSIST, "AimAssist", "Moves your aim to a target.", Category.COMBAT)
+				.option(Option.mode("mode", "Mode", "Aiming behavior. SIMPLE: light smooth aim. ADAPTIVE: tracks with adaptive speed.", "SIMPLE", "ADAPTIVE"))
+				.option(Option.toggle("require_mouse_down", "Require Mouse Down", "Only works while you hold left mouse button. The first target stays locked until you release it."))
+				.option(Option.toggle("strafe_increase", "Strafe Increase", "Speeds up aim while you or the target strafe."))
+				.option(Option.toggle("check_block_break", "Check Block Break", "Pauses while you break blocks, unless the held item is in the Break Blocks Whitelist."))
+				.option(Option.text("break_blocks_whitelist", "Break Blocks Whitelist", "Items that keep AimAssist on while breaking blocks. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>."))
+				.option(Option.toggle("aim_vertically", "Aim Vertically", "Also moves your pitch up and down.", true))
+				.option(Option.slider("vertical_speed", "Vertical Speed", "Speed of vertical aim adjustment.", 0.1, 10.0, 0.1, 3.0, ""))
+				.option(Option.slider("horizontal_speed", "Horizontal Speed", "Speed of horizontal aim adjustment.", 0.1, 10.0, 0.1, 3.0, ""))
+				.option(Option.slider("max_angle", "Max Angle", "Max angle from your crosshair that a target can be, in degrees.", 5, 180, 1, 90, " deg"))
+				.option(Option.slider("distance", "Distance", "Max distance to a target.", 1.0, 8.0, 0.5, 4.5, "m"))
+				.option(Option.text("limit_items", "Limit to Items", "Only works while the held item is in this list. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>."))
+				.option(Option.mode("target_area", "Target Area", "Aim point on the target hitbox. CENTER: hitbox center. CLOSEST: closest point on the hitbox.", "CENTER", "CLOSEST"))
+				.option(Option.mode("target_mode", "Target Mode", "How to choose when there are several targets.", "DISTANCE", "YAW", "ARMOR", "THREAT", "HEALTH"))
+				.option(Option.toggle("target_players", "Target Players", "Treat players as valid targets.", true))
+				.option(Option.toggle("target_mobs", "Target Mobs", "Treat hostile mobs as valid targets.", true))
+				.option(Option.toggle("target_animals", "Target Animals", "Treat peaceful animals as valid targets."))
+				.option(Option.toggle("ignore_invisible", "Ignore Invisible", "Ignore invisible targets.", true))
+				.option(Option.toggle("ignore_naked", "Ignore Naked", "Ignore targets with no armor."))
+				.option(Option.toggle("ignore_behind_walls", "Ignore Behind Walls", "Ignore targets you cannot see.", true)));
 	}
 
 	private Modules() {

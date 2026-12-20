@@ -1,5 +1,7 @@
 package com.nyx.client.module;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -21,6 +23,9 @@ public class Module {
 
 	// Mode values
 	private final String[] options;
+
+	// Settings shown inside the module card
+	private final List<Option> settings = new ArrayList<>();
 
 	// Current state
 	private boolean enabled;
@@ -55,6 +60,23 @@ public class Module {
 
 	public static Module mode(String id, String name, String description, Category category, String... options) {
 		return new Module(id, name, description, category, ModuleType.MODE, 0, 0, 0, 0, "", options);
+	}
+
+	/** Adds a setting to this module and returns the module. */
+	public Module option(Option option) {
+		settings.add(option);
+		return this;
+	}
+
+	public List<Option> getSettings() {
+		return settings;
+	}
+
+	public Option getOption(String optionId) {
+		for (Option o : settings) {
+			if (o.getId().equals(optionId)) return o;
+		}
+		return null;
 	}
 
 	public String getId() {

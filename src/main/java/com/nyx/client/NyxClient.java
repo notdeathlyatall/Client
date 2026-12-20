@@ -1,30 +1,24 @@
 package com.nyx.client;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-
 import com.nyx.client.config.ConfigManager;
 import com.nyx.client.config.NyxConfig;
 import com.nyx.client.gui.ClickGuiScreen;
+import com.nyx.client.module.AimAssist;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
+import com.nyx.client.module.Option;
+import com.nyx.client.module.OptionType;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
 
 /**
  * NYX client entry point.
- * Loads the config, watches the menu key (Right Alt by default) and draws the module HUD.
+ * Loads the config, watches the menu key (Right Alt by default) and runs module ticks.
  */
 public class NyxClient implements ClientModInitializer {
 	public static final String MOD_ID = "nyx";
@@ -38,14 +32,6 @@ public class NyxClient implements ClientModInitializer {
 		loadModules();
 
 		ClientTickEvents.END_CLIENT_TICK.register(NyxClient::onEndTick);
-		HudElementRegistry.attachElementAfter(VanillaHudElements.MISC_OVERLAYS,
-				Identifier.of(MOD_ID, "module_list"), NyxClient::renderModuleList);
-	}
-
-	/** True when the Fullbright module is on. Read by the gamma mixin. */
-	public static boolean isFullbright() {
-		Module m = Modules.get(Modules.FULLBRIGHT);
-		return m != null && m.isEnabled();
 	}
 
 	/** After a key is bound in the GUI, ignore that key until it is released. */
@@ -55,6 +41,8 @@ public class NyxClient implements ClientModInitializer {
 	}
 
 	private static void onEndTick(MinecraftClient client) {
+		AimAssist.onTick(client);
+
 		boolean down = InputUtil.isKeyPressed(client.getWindow(), ConfigManager.get().menuKey);
 
 		if (suppressKey) {
@@ -76,39 +64,6 @@ public class NyxClient implements ClientModInitializer {
 		}
 	}
 
-	/** Draws the active modules in the top right corner. Style comes from the HUD Style module. */
-	private static void renderModuleList(DrawContext context, RenderTickCounter tickCounter) {
-		MinecraftClient client = MinecraftClient.getInstance();
-		if (client == null || client.player == null || client.options.hudHidden) return;
-
-		Module hud = Modules.get(Modules.HUD_STYLE);
-		if (hud == null) return;
-		String style = hud.getMode();
-		if ("OFF".equals(style)) return;
-
-		List<Module> active = Modules.enabledModules();
-		if (active.isEmpty()) return;
-
-		List<String> lines = new ArrayList<>();
-		for (Module m : active) {
-			String name = m.getName().toUpperCase(Locale.ROOT);
-			if ("FULL".equals(style)) name = name + " [" + m.getCategory().title + "]";
-			lines.add(name);
-		}
-		lines.sort((a, b) -> Integer.compare(client.textRenderer.getWidth(b), client.textRenderer.getWidth(a)));
-
-		int right = client.getWindow().getScaledWidth() - 4;
-		int y = 4;
-		for (String line : lines) {
-			int width = client.textRenderer.getWidth(line);
-			int x = right - width - 6;
-			context.fill(x, y, right, y + 12, 0xD8050208);
-			context.fill(right - 2, y, right, y + 12, 0xFFA855F7);
-			context.drawText(client.textRenderer, line, x + 3, y + 2, 0xFFEFE6FF, false);
-			y += 12;
-		}
-	}
-
 	/* ---------- config <-> modules ---------- */
 
 	public static void loadModules() {
@@ -125,6 +80,27 @@ public class NyxClient implements ClientModInitializer {
 					if (mode != null) m.setMode(mode);
 				}
 			}
+			for (Option o : m.getSettings()) {
+				String key = m.getId() + "." + o.getId();
+				switch (o.getType()) {
+					case TOGGLE -> {
+						Boolean value = cfg.toggles.get(key);
+						if (value != null) o.setEnabled(value);
+					}
+					case SLIDER -> {
+						Double value = cfg.sliders.get(key);
+						if (value != null) o.setValue(value);
+					}
+					case MODE -> {
+						String mode = cfg.modes.get(key);
+						if (mode != null) o.setMode(mode);
+					}
+					case TEXT -> {
+						String value = cfg.texts.get(key);
+						if (value != null) o.setText(value);
+					}
+				}
+			}
 		}
 	}
 
@@ -135,6 +111,15 @@ public class NyxClient implements ClientModInitializer {
 				case TOGGLE -> cfg.toggles.put(m.getId(), m.isEnabled());
 				case SLIDER -> cfg.sliders.put(m.getId(), m.getValue());
 				case MODE -> cfg.modes.put(m.getId(), m.getMode());
+			}
+			for (Option o : m.getSettings()) {
+				String key = m.getId() + "." + o.getId();
+				switch (o.getType()) {
+					case TOGGLE -> cfg.toggles.put(key, o.isEnabled());
+					case SLIDER -> cfg.sliders.put(key, o.getValue());
+					case MODE -> cfg.modes.put(key, o.getMode());
+					case TEXT -> cfg.texts.put(key, o.getText());
+				}
 			}
 		}
 		ConfigManager.save();

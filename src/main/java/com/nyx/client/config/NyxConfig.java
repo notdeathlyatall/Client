@@ -15,4 +15,5 @@ public class NyxConfig {
 	public Map<String, Boolean> toggles = new LinkedHashMap<>();
 	public Map<String, Double> sliders = new LinkedHashMap<>();
 	public Map<String, String> modes = new LinkedHashMap<>();
+	public Map<String, String> texts = new LinkedHashMap<>();
 }
