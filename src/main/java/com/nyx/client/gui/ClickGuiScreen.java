@@ -415,6 +415,11 @@ public class ClickGuiScreen extends Screen {
 
 		if (!m.getSettings().isEmpty()) {
 			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? WHITE : TEXT, true);
+			String info = m.getInfo();
+			if (info != null) {
+				int ix = c.x + c.w - 8 - 24 - 4 - textRenderer.getWidth(info);
+				ctx.drawText(textRenderer, info, ix, c.y + 6, MUTED, false);
+			}
 			drawToggleSwitch(ctx, c, on);
 			ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 17, MUTED, false);
 			if (m == expandedModule) {

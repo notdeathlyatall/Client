@@ -1,6 +1,8 @@
 package com.nyx.client.mixin;
 
 import com.nyx.client.module.AimAssist;
+import com.nyx.client.module.AutoClicker;
+import com.nyx.client.module.SnapTap;
 
 import net.minecraft.client.MinecraftClient;
 
@@ -8,15 +10,30 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Runs AimAssist once per rendered frame, so the eased aim motion is smooth
- * at any frame rate instead of stepping at 20 ticks per second.
+ * Runs the per-frame work once per rendered frame, so the eased aim motion, the
+ * generated clicks and the snap tap keys all follow the real input rate instead
+ * of stepping at 20 ticks per second. Also clears the vanilla miss timer for
+ * each generated AutoClicker swing.
  */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientMixin {
 	@Inject(method = "render(Z)V", at = @At("HEAD"))
 	private void nyx$onFrame(boolean tick, CallbackInfo ci) {
-		AimAssist.onFrame(MinecraftClient.getInstance());
+		MinecraftClient client = MinecraftClient.getInstance();
+		AimAssist.onFrame(client);
+		AutoClicker.onFrame(client);
+		SnapTap.onFrame(client);
+	}
+
+	@Inject(method = "doAttack()Z", at = @At("HEAD"))
+	private void nyx$beforeAttack(CallbackInfoReturnable<Boolean> cir) {
+		if (AutoClicker.consumeGeneratedAttack()) {
+			// A click that was just generated must not be cut down by the 10 tick
+			// penalty vanilla applies after a swing that hit nothing.
+			((MinecraftClientAccessor) (Object) this).nyx$setAttackCooldown(0);
+		}
 	}
 }

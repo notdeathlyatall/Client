@@ -24,6 +24,9 @@ public class Module {
 	// Mode values
 	private final String[] options;
 
+	// Live status text for the card, for example the current CPS
+	private java.util.function.Supplier<String> info;
+
 	// Settings shown inside the module card
 	private final List<Option> settings = new ArrayList<>();
 
@@ -66,6 +69,17 @@ public class Module {
 	public Module option(Option option) {
 		settings.add(option);
 		return this;
+	}
+
+	/** Sets the live status text shown on the card, for example "8.3 CPS". */
+	public Module setInfo(java.util.function.Supplier<String> info) {
+		this.info = info;
+		return this;
+	}
+
+	/** The live status text, or null when this module has none. */
+	public String getInfo() {
+		return info == null ? null : info.get();
 	}
 
 	public List<Option> getSettings() {

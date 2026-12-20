@@ -292,7 +292,7 @@ public final class AimAssist {
 		return Math.hypot(velocity.x, velocity.z) > 0.1;
 	}
 
-	private static boolean matchesList(ClientPlayerEntity player, String list) {
+	static boolean matchesList(ClientPlayerEntity player, String list) {
 		ItemStack stack = player.getMainHandStack();
 		int selectedSlot = player.getInventory().getSelectedSlot() + 1;
 		String displayName = stack.isEmpty() ? "" : stack.getName().getString().toLowerCase(Locale.ROOT);

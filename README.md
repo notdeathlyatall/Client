@@ -5,8 +5,8 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 ## Features
 
 - Opens and closes with **Right Alt** by default. It works while you play, not only in menus.
-- Left sidebar with sections: **Combat, Render, Utility, World, Inventory, Network, Minigames, Other**.
-- One module in Combat: **AimAssist**, with toggles, sliders, mode selectors and text lists.
+- Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other**.
+- Combat modules: **AimAssist** and **AutoClicker**, one Movement module: **Snap Tap**, with toggles, sliders, mode selectors and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Hard pixel edges and Minecraft's pixel font. No blur, no smooth effects.
 - Config is saved to `config/nyx.json` (keybind and module values).
@@ -50,6 +50,37 @@ The Break Blocks Whitelist is comma separated. Each entry can be:
 Legacy numeric item ids (like `35` or `35:14`) are not supported, because Minecraft 1.21.11 has no numeric item ids.
 
 An empty Break Blocks Whitelist means AimAssist pauses on every block break while Check Block Break is on.
+
+### Combat — AutoClicker
+
+Generates clicks while you hold a mouse button. The rate stays between Min CPS and Max CPS and follows a ladder: it climbs one CPS per step to the max, then eases back down, with small random timing noise on every click. The card shows the live click rate of the last second.
+
+| Setting | Type | Default | What it does |
+|---------|------|---------|--------------|
+| Left Click | toggle | on | Generates left clicks while you hold the attack button. |
+| Right Click | toggle | off | Also generates right clicks while you hold the use button. |
+| Hold to Click | toggle | on | Only clicks while you hold down the mouse button. |
+| Trigger Mode | toggle | off | Clicks only when your cursor is hovering over an entity. |
+| Min CPS | slider 1–20 | 8 | Slowest click rate. |
+| Max CPS | slider 1–20 | 12 | Fastest click rate. |
+| Randomization | NORMAL / EXTRA / EXTRA+ | NORMAL | NORMAL: small random timing noise. EXTRA: more noise plus short human-like pauses. EXTRA+: the strongest noise and longer pauses. |
+| Jitter | toggle | off | Moves your view a little on every click, like human jitter clicking. |
+| Break Blocks | toggle | on | Pauses clicking while you break a block. |
+| Break Blocks Delay | slider 0–20 | 4 | Random delay in ticks before clicking pauses on a block break. |
+| Break Blocks Whitelist | text | empty | Items that keep clicking while breaking blocks. Same format as the AimAssist list below. |
+| Limit to Items | toggle | off | Only clicks while you hold a listed item. Empty list = any item in hand. |
+| Limit Items List | text | empty | Items AutoClicker clicks with. Same format as the AimAssist list below. |
+
+Left clicks are not slowed by the vanilla miss timer. Right clicks run at most once per tick, because vanilla processes item use once per tick.
+
+### Movement — Snap Tap
+
+While two opposite keys are held, only the key pressed last moves you. Release it and the older key takes over again in the same frame. Nothing is sent to the server; the older binding is just reported as not pressed while the newer key is held.
+
+| Setting | Type | Default | What it does |
+|---------|------|---------|--------------|
+| Left Right (A / D) | toggle | on | Snap tap for the A and D keys. |
+| Forward Back (W / S) | toggle | off | Snap tap for the W and S keys. |
 
 The other sections show "NO MODULES IN THIS SECTION".
 

@@ -3,6 +3,7 @@ package com.nyx.client;
 import com.nyx.client.config.ConfigManager;
 import com.nyx.client.config.NyxConfig;
 import com.nyx.client.gui.ClickGuiScreen;
+import com.nyx.client.module.AutoClicker;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
@@ -40,6 +41,8 @@ public class NyxClient implements ClientModInitializer {
 	}
 
 	private static void onEndTick(MinecraftClient client) {
+		AutoClicker.onTick();
+
 		boolean down = InputUtil.isKeyPressed(client.getWindow(), ConfigManager.get().menuKey);
 
 		if (suppressKey) {

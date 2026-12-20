@@ -5,6 +5,7 @@ package com.nyx.client.module;
  */
 public enum Category {
 	COMBAT("COMBAT"),
+	MOVEMENT("MOVEMENT"),
 	RENDER("RENDER"),
 	UTILITY("UTILITY"),
 	WORLD("WORLD"),

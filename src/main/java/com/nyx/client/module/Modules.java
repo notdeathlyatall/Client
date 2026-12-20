@@ -9,6 +9,8 @@ import java.util.List;
  */
 public final class Modules {
 	public static final String AIM_ASSIST = "aim_assist";
+	public static final String AUTO_CLICKER = "auto_clicker";
+	public static final String SNAP_TAP = "snap_tap";
 
 	private static final List<Module> ALL = new ArrayList<>();
 
@@ -33,6 +35,28 @@ public final class Modules {
 				.option(Option.toggle("ignore_invisible", "Ignore Invisible", "Ignore invisible targets.", true))
 				.option(Option.toggle("ignore_naked", "Ignore Naked", "Ignore targets with no armor."))
 				.option(Option.toggle("ignore_behind_walls", "Ignore Behind Walls", "Ignore targets you cannot see.", true)));
+
+		// COMBAT
+		ALL.add(Module.toggle(AUTO_CLICKER, "AutoClicker", "Automates clicking for you.", Category.COMBAT)
+				.setInfo(AutoClicker::infoText)
+				.option(Option.toggle("left_click", "Left Click", "Generates left clicks while you hold the attack button.", true))
+				.option(Option.toggle("right_click", "Right Click", "Also generates right clicks while you hold the use button."))
+				.option(Option.toggle("hold_to_click", "Hold to Click", "Only clicks while you hold down the mouse button.", true))
+				.option(Option.toggle("trigger_mode", "Trigger Mode", "Clicks only when your cursor is hovering over an entity."))
+				.option(Option.slider("cps_min", "Min CPS", "Slowest click rate.", 1, 20, 1, 8, ""))
+				.option(Option.slider("cps_max", "Max CPS", "Fastest click rate. The rate never leaves Min to Max.", 1, 20, 1, 12, ""))
+				.option(Option.mode("randomization", "Randomization", "How random the click rate is. NORMAL: small random timing noise. EXTRA: more noise plus short human-like pauses. EXTRA+: the strongest noise and longer pauses.", "NORMAL", "EXTRA", "EXTRA+"))
+				.option(Option.toggle("jitter", "Jitter", "Moves your view a little on every click, like human jitter clicking."))
+				.option(Option.toggle("break_blocks", "Break Blocks", "Pauses clicking while you break a block.", true))
+				.option(Option.slider("break_blocks_delay", "Break Blocks Delay", "Random delay in ticks before clicking pauses on a block break.", 0, 20, 1, 4, ""))
+				.option(Option.text("break_blocks_whitelist", "Break Blocks Whitelist", "Items that keep clicking while breaking blocks. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>."))
+				.option(Option.toggle("limit_items", "Limit to Items", "Only clicks while you hold the listed items. Empty list = any item in hand."))
+				.option(Option.text("limit_items_list", "Limit Items List", "Items AutoClicker clicks with. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>.")));
+
+		// MOVEMENT
+		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)
+				.option(Option.toggle("left_right", "Left Right (A / D)", "Snap tap for the A and D keys.", true))
+				.option(Option.toggle("forward_back", "Forward Back (W / S)", "Snap tap for the W and S keys.")));
 	}
 
 	private Modules() {
