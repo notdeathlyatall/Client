@@ -89,6 +89,7 @@ public class ClickGuiScreen extends Screen {
 	private Module dragging = null;
 	private Option draggingOption = null;
 	private Option editingOption = null;
+	private Module expandedModule = null;
 	private double scroll = 0;
 	private double maxScroll = 0;
 
@@ -143,10 +144,10 @@ public class ClickGuiScreen extends Screen {
 		};
 	}
 
-	private static int cardHeight(Module m) {
+	private int cardHeight(Module m) {
 		if (!m.getSettings().isEmpty()) {
 			int h = 28;
-			if (m.isEnabled()) {
+			if (m == expandedModule) {
 				h += 4;
 				for (Option o : m.getSettings()) h += optionHeight(o);
 				h += 4;
@@ -232,7 +233,7 @@ public class ClickGuiScreen extends Screen {
 				Module m = mods.get(idx);
 				int x = innerX + col * (cardW + gap);
 				cards.add(new Card(m, x, y, cardW, cardHeight(m)));
-				if (!m.getSettings().isEmpty() && m.isEnabled()) {
+				if (!m.getSettings().isEmpty() && m == expandedModule) {
 					int ox = x + 6;
 					int ow = cardW - 12;
 					int oy = y + 32;
@@ -416,7 +417,7 @@ public class ClickGuiScreen extends Screen {
 			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? WHITE : TEXT, true);
 			drawToggleSwitch(ctx, c, on);
 			ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 17, MUTED, false);
-			if (m.isEnabled()) {
+			if (m == expandedModule) {
 				for (SettingRect r : settingRects) {
 					if (r.module == m) drawOption(ctx, r, mouseX, mouseY);
 				}
@@ -646,6 +647,25 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		updateLayout();
+
+		// Right click on a module card opens or closes its settings.
+		if (click.button() == 1) {
+			double rx = click.x();
+			double ry = click.y();
+			if (inList(rx, ry)) {
+				for (Card c : cards) {
+					if (c.contains(rx, ry) && !c.module.getSettings().isEmpty()) {
+						expandedModule = (expandedModule == c.module) ? null : c.module;
+						listening = false;
+						dragging = null;
+						draggingOption = null;
+						finishEditing();
+						return true;
+					}
+				}
+			}
+			return true;
+		}
 		if (click.button() != 0) return super.mouseClicked(click, doubled);
 
 		double mx = click.x();
@@ -686,6 +706,7 @@ public class ClickGuiScreen extends Screen {
 					showingSettings = false;
 					category = tab.category;
 					scroll = 0;
+					expandedModule = null;
 				}
 				return true;
 			}

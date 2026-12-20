@@ -15,7 +15,7 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 
 ### Combat — AimAssist
 
-Moves your crosshair onto a target. Turn the module on to open its settings. The settings are saved in `config/nyx.json`.
+Moves your crosshair onto a target. Left click the card to turn it on. Right click the card to open or close its settings. The settings are saved in `config/nyx.json`.
 
 | Setting | Type | Default | What it does |
 |---------|------|---------|--------------|
@@ -58,6 +58,8 @@ The other sections show "NO MODULES IN THIS SECTION".
 
 - **Right Alt** (or your bound key): open / close the GUI
 - **Esc**: close the GUI, or cancel key binding
+- **Left click a module card**: turn the module on or off
+- **Right click a module card**: open or close its settings
 - **Click outside the window**: close the GUI
 - **Scroll wheel**: scroll the module list
 
