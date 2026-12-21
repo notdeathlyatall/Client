@@ -58,8 +58,7 @@ export GRADLE_USER_HOME=/workspace/homes/b0ca701ebddc12b86d572193/.gradle
 ## Git and push
 
 - Commit only after the user task is complete every time. Use identity `notdeathlyatall <notdeathlyatall@gmail.com>`.
-- End the commit message with:
-  `🤖 Generated with Freebuff` and `Co-Authored-By: Freebuff <noreply@freebuff.com>`
+- The commit should be me not no one else like freebuff agent, only by me.
 - Push with the `cloud_git` tool (operation `push`, branch `main`). If the push is rejected, fetch and merge. Do not force push.
 - Work only in this chat folder and branch.
 
