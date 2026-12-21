@@ -27,7 +27,7 @@ Read it fully, then read `README.md` for the user facing docs.
 | Path | What it does |
 | --- | --- |
 | `NyxClient.java` | Mod entry. Loads config and modules, registers the HUD render callback. |
-| `config/NyxConfig.java` | Config data: keybind, option values, theme, `hudPos`, `favorites`. |
+| `config/NyxConfig.java` | Config data: menu key, per-module keybinds (`moduleKeys`), option values, theme, `hudPos`, `favorites`. |
 | `config/ConfigManager.java` | Load/save `config/nyx.json`, normalize, named profiles in `config/nyx/configs/<name>.json`. |
 | `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
 | `gui/UiSound.java` | GUI click sounds. Toggle key `ui.sounds`. |
@@ -73,6 +73,7 @@ export GRADLE_USER_HOME=/workspace/homes/b0ca701ebddc12b86d572193/.gradle
 - Ping: `mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid()).getLatency()`.
 - The Donut SMP map image is loaded from `config/nyx/donut_map.png` as texture `nyx:donut_map`. No map data ships with the mod. The player marker needs config text `hud.map.cal` = `minX,maxX,minZ,maxZ`.
 - BlockHit "Lag" only extends the block hold time. It is not real network lag. Do not describe it as packet lag.
+- Module keybinds live in config map `moduleKeys` (module id to GLFW key code). `NyxClient.handleModuleKeys` polls the bound keys each client tick and toggles the module on press edge only when no screen is open and the window is focused. The KEYBIND row is drawn at the bottom of every expanded module card in `ClickGuiScreen`.
 - AutoClicker generated clicks use `Mouse.onMouseButton` press/release pairs. Vanilla queues each press in `KeyBinding` and the client tick processes all of them with `doAttack()` / `doItemUse()` loops, so more than one click per tick works. `MinecraftClientMixin` clears the vanilla attack cooldown for each generated attack. Do not add a one-click-per-tick cap; the CPS range is 1 to 150.
 
 ## Instructions: what to do next

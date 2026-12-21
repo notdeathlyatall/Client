@@ -128,6 +128,7 @@ The block is a normal right-button press and release given to the vanilla mouse 
 
 ### Other GUI additions
 
+- **Module keybinds**: right-click a module card to open its settings. The **KEYBIND** row is at the bottom of the card. Click it, then press a key to bind. Click it again or press Esc to cancel on the binding screen. Right-click the row or press Backspace/Delete while listening to clear it. Bound keys turn the module on and off in game. Keybinds save in `config/nyx.json` under `moduleKeys`.
 - **DONUT SMP** sidebar section.
 - **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
 - **UI SOUNDS** toggle in Settings > GENERAL (on by default): button click sounds for tabs, toggles, mode switches and favorites.
@@ -163,6 +164,7 @@ Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 - **Esc**: close the GUI, or cancel key binding
 - **Left click a module card**: turn the module on or off
 - **Right click a module card**: open or close its settings
+- **Module keybind**: click the KEYBIND row in an expanded module card, then press a key. The key toggles the module in game.
 - **Click outside the window**: close the GUI
 - **Scroll wheel**: scroll the module list
 

@@ -1,8 +1,12 @@
 package com.nyx.client;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import com.nyx.client.config.ConfigManager;
 import com.nyx.client.config.NyxConfig;
 import com.nyx.client.gui.ClickGuiScreen;
+import com.nyx.client.gui.UiSound;
 import com.nyx.client.hud.HudManager;
 import com.nyx.client.module.AutoClicker;
 import com.nyx.client.module.Module;
@@ -27,6 +31,7 @@ public class NyxClient implements ClientModInitializer {
 
 	private static boolean keyHeld = false;
 	private static boolean suppressKey = false;
+	private static final Map<String, Boolean> MODULE_KEY_HELD = new LinkedHashMap<>();
 
 	@Override
 	public void onInitializeClient() {
@@ -45,6 +50,7 @@ public class NyxClient implements ClientModInitializer {
 
 	private static void onEndTick(MinecraftClient client) {
 		AutoClicker.onTick();
+		handleModuleKeys(client);
 
 		boolean down = InputUtil.isKeyPressed(client.getWindow(), ConfigManager.get().menuKey);
 
@@ -64,6 +70,25 @@ public class NyxClient implements ClientModInitializer {
 			}
 		} else if (!down) {
 			keyHeld = false;
+		}
+	}
+
+	/** Toggles modules when their bound key is pressed. Only runs in game with no screen open. */
+	private static void handleModuleKeys(MinecraftClient client) {
+		if (client.getWindow() == null) return;
+		boolean canToggle = client.currentScreen == null && client.getOverlay() == null
+				&& client.player != null && client.isWindowFocused();
+		for (Module m : Modules.all()) {
+			if (m.getType() != ModuleType.TOGGLE) continue;
+			int key = ConfigManager.getModuleKey(m.getId());
+			boolean down = key >= 0 && InputUtil.isKeyPressed(client.getWindow(), key);
+			boolean was = Boolean.TRUE.equals(MODULE_KEY_HELD.get(m.getId()));
+			MODULE_KEY_HELD.put(m.getId(), down);
+			if (down && !was && canToggle) {
+				m.toggle();
+				saveAll();
+				UiSound.toggle(m.isEnabled());
+			}
 		}
 	}
 

@@ -122,10 +122,17 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
+	private record KeybindRect(Module module, int x, int y, int w, int h) {
+		boolean contains(double mx, double my) {
+			return mx >= x && mx < x + w && my >= y && my < y + h;
+		}
+	}
+
 	private final List<Tab> tabs = new ArrayList<>();
 	private final List<Rect> navRects = new ArrayList<>();
 	private final List<Card> cards = new ArrayList<>();
 	private final List<SettingRect> settingRects = new ArrayList<>();
+	private final List<KeybindRect> keybindRects = new ArrayList<>();
 
 	private Category category = Category.COMBAT;
 	private boolean showingSettings = false;
@@ -134,6 +141,7 @@ public class ClickGuiScreen extends Screen {
 	private Option draggingOption = null;
 	private Option editingOption = null;
 	private Module expandedModule = null;
+	private Module keybindListening = null;
 	private double scroll = 0;
 	private double maxScroll = 0;
 
@@ -169,6 +177,7 @@ public class ClickGuiScreen extends Screen {
 		finishEditing();
 		finishThemeEdit();
 		finishHudEdit();
+		keybindListening = null;
 		listening = false;
 		dragging = null;
 		draggingOption = null;
@@ -223,7 +232,7 @@ public class ClickGuiScreen extends Screen {
 		if (!m.getSettings().isEmpty()) {
 			int h = 28;
 			if (m == expandedModule) {
-				h += 4 + optionsHeight(m) + 4;
+				h += 4 + optionsHeight(m) + 2 + 16 + 4;
 			}
 			return h;
 		}
@@ -274,6 +283,7 @@ public class ClickGuiScreen extends Screen {
 
 		cards.clear();
 		settingRects.clear();
+		keybindRects.clear();
 		maxScroll = 0;
 		rebindRect = new Rect(0, 0, 0, 0);
 		resetRect = new Rect(0, 0, 0, 0);
@@ -334,6 +344,7 @@ public class ClickGuiScreen extends Screen {
 						settingRects.add(new SettingRect(m, o, ox, oy, ow, oh));
 						oy += oh;
 					}
+					keybindRects.add(new KeybindRect(m, ox, oy + 2, ow, 16));
 				}
 			}
 			y += rowHeights[r] + gap;
@@ -541,6 +552,9 @@ public class ClickGuiScreen extends Screen {
 					lastGroup = g;
 					drawOption(ctx, r, mouseX, mouseY);
 				}
+				for (KeybindRect kr : keybindRects) {
+					if (kr.module == m) drawKeybind(ctx, kr, mouseX, mouseY);
+				}
 			}
 			return;
 		}
@@ -680,6 +694,22 @@ public class ClickGuiScreen extends Screen {
 						(empty && !editing) ? pal.primaryDim : pal.text, false);
 			}
 		}
+	}
+
+	private void drawKeybind(DrawContext ctx, KeybindRect r, int mouseX, int mouseY) {
+		Module m = r.module;
+		boolean listening = keybindListening == m;
+		int key = ConfigManager.getModuleKey(m.getId());
+		ctx.drawText(textRenderer, "KEYBIND", r.x + 2, r.y + 4, pal.muted, false);
+		int bw = Math.min(120, Math.max(70, r.w / 2));
+		Rect box = new Rect(r.x + r.w - bw, r.y, bw, 16);
+		boolean hover = inList(mouseX, mouseY) && box.contains(mouseX, mouseY);
+		ctx.fill(box.x - 1, box.y - 1, box.right() + 1, box.bottom() + 1,
+				listening ? pal.accent : (hover ? pal.hover : pal.line));
+		ctx.fill(box.x, box.y, box.right(), box.bottom(), listening ? pal.listenBg : pal.chipBg);
+		String shown = listening ? "PRESS A KEY..." : (key < 0 ? "NONE" : keyName(key));
+		ctx.drawText(textRenderer, fitText(shown, bw - 6), box.x + 3, box.y + 4,
+				listening ? pal.accent : (key < 0 ? pal.primaryDim : pal.text), false);
 	}
 
 	private void startEditing(Option o) {
@@ -1367,6 +1397,11 @@ public class ClickGuiScreen extends Screen {
 		ctx.fill(left + 9, footerY + 8, left + 13, footerY + 12, on ? pal.primary : pal.primaryDim);
 		ctx.drawText(textRenderer, "READY", left + 18, footerY + 6, pal.muted, false);
 
+		if (keybindListening != null) {
+			String hint = "KEYBIND // PRESS A KEY  ESC = CANCEL  BACKSPACE = CLEAR";
+			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
+			return;
+		}
 		if (editingThemeKey != null || hudEditKey != null) {
 			String hint = editingThemeKey != null ? "HEX // ENTER = APPLY  ESC = CANCEL" : "HUD COLOR HEX // ENTER = APPLY  EMPTY = AUTO";
 			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
@@ -1413,6 +1448,15 @@ public class ClickGuiScreen extends Screen {
 			double rx = click.x();
 			double ry = click.y();
 			if (inList(rx, ry)) {
+				for (KeybindRect r : keybindRects) {
+					if (r.contains(rx, ry)) {
+						finishEditing();
+						ConfigManager.setModuleKey(r.module.getId(), -1);
+						keybindListening = null;
+						UiSound.click();
+						return true;
+					}
+				}
 				for (Card c : cards) {
 					if (c.contains(rx, ry) && !c.module.getSettings().isEmpty()) {
 						expandedModule = (expandedModule == c.module) ? null : c.module;
@@ -1430,6 +1474,19 @@ public class ClickGuiScreen extends Screen {
 
 		double mx = click.x();
 		double my = click.y();
+
+		// Keybind row in an expanded module card.
+		if (inList(mx, my)) {
+			for (KeybindRect r : keybindRects) {
+				if (r.contains(mx, my)) {
+					finishEditing();
+					keybindListening = (keybindListening == r.module) ? null : r.module;
+					UiSound.click();
+					return true;
+				}
+			}
+		}
+		if (keybindListening != null) keybindListening = null;
 
 		if (editingOption != null) {
 			boolean onEditor = false;
@@ -1728,6 +1785,23 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyInput input) {
+		if (keybindListening != null) {
+			if (input.isEscape()) {
+				keybindListening = null;
+				return true;
+			}
+			int key = input.key();
+			if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+				ConfigManager.setModuleKey(keybindListening.getId(), -1);
+				keybindListening = null;
+				return true;
+			}
+			int code = InputUtil.fromKeyCode(input).getCode();
+			ConfigManager.setModuleKey(keybindListening.getId(), code);
+			keybindListening = null;
+			NyxClient.suppressKeyUntilRelease();
+			return true;
+		}
 		if (editingConfigName || editingFriendAdd) {
 			if (input.isEscape()) {
 				editingConfigName = false;

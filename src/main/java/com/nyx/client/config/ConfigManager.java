@@ -50,6 +50,7 @@ public final class ConfigManager {
 				if (loaded.texts == null) loaded.texts = new java.util.LinkedHashMap<>();
 				if (loaded.hudPos == null) loaded.hudPos = new java.util.LinkedHashMap<>();
 				if (loaded.favorites == null) loaded.favorites = new java.util.LinkedHashMap<>();
+				if (loaded.moduleKeys == null) loaded.moduleKeys = new java.util.LinkedHashMap<>();
 				if (loaded.menuKey < 0) loaded.menuKey = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT;
 				if (loaded.theme == null) loaded.theme = new NyxConfig.ThemeConfig();
 				if (loaded.theme.customColors == null) loaded.theme.customColors = new java.util.LinkedHashMap<>();
@@ -106,6 +107,7 @@ public final class ConfigManager {
 			if (loaded.texts == null) loaded.texts = new java.util.LinkedHashMap<>();
 			if (loaded.hudPos == null) loaded.hudPos = new java.util.LinkedHashMap<>();
 			if (loaded.favorites == null) loaded.favorites = new java.util.LinkedHashMap<>();
+			if (loaded.moduleKeys == null) loaded.moduleKeys = new java.util.LinkedHashMap<>();
 			if (loaded.theme == null) loaded.theme = new NyxConfig.ThemeConfig();
 			if (loaded.theme.customColors == null) loaded.theme.customColors = new java.util.LinkedHashMap<>();
 			if (loaded.theme.preset == null) loaded.theme.preset = "default";
@@ -117,6 +119,23 @@ public final class ConfigManager {
 		} catch (Exception e) {
 			return false;
 		}
+	}
+
+	/* ---------- module keybinds ---------- */
+
+	/** GLFW key code bound to a module, or -1 when it has no keybind. */
+	public static int getModuleKey(String moduleId) {
+		if (moduleId == null) return -1;
+		Integer key = config.moduleKeys.get(moduleId);
+		return key == null ? -1 : key;
+	}
+
+	/** Binds a key to a module. A negative key code clears the keybind. */
+	public static void setModuleKey(String moduleId, int key) {
+		if (moduleId == null) return;
+		if (key < 0) config.moduleKeys.remove(moduleId);
+		else config.moduleKeys.put(moduleId, key);
+		save();
 	}
 
 	public static void save() {

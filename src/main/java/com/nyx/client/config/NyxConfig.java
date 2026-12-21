@@ -25,6 +25,9 @@ public class NyxConfig {
 	/** Favorite modules (module id -> true). */
 	public Map<String, Boolean> favorites = new LinkedHashMap<>();
 
+	/** Per-module keybinds (module id -> GLFW key code). Missing = no keybind. */
+	public Map<String, Integer> moduleKeys = new LinkedHashMap<>();
+
 	/** Saved theme state: selected preset, custom HEX colors, opacity, blur. */
 	public static class ThemeConfig {
 		public String preset = "default";
