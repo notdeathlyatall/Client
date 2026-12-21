@@ -1,0 +1,101 @@
+# Read this first if you are an agent working on NYX
+
+This file gives the context an AI agent needs before it changes the code.
+Read it fully, then read `README.md` for the user facing docs.
+
+## What this project is
+
+- **NYX** is a Minecraft **1.21.11** Fabric client mod. It is written in Java.
+- It adds a pixel style **Click GUI** in purple and black. The GUI opens with **Right Alt**.
+- Repo: `notdeathlyatall/Client`. Default branch: `main`.
+- The mod id is `nyx`. The jar is `build/libs/nyx-1.0.0.jar`.
+- Gradle runs on Java 25 (Temurin). The mod targets Java 21 bytecode.
+
+## Hard rules (do not break these)
+
+1. **Keep the Click GUI look the same by default.** The layout, sizes, spacing, font and clicks must stay as they are. The **Default** theme must stay pixel identical to the old GUI. New looks go in themes only.
+2. **Use the theme palette.** `ClickGuiScreen` must read colors from `ThemeManager.pal.*` (the active `Palette`). Do not hard code new colors in the GUI.
+3. **No fake data.** No placeholder numbers, no made up ping/FPS, no invented map data or map positions. Show `--` or `N/A` when a value does not exist.
+4. **No made up packets.** Auto actions use normal game calls. For example, BlockHit sends a real right-button press and release through the vanilla mouse handler.
+5. **Words for the GUI and docs:** short and simple English. New options need a clear label and a short description.
+6. **Save new settings** in the existing config (`config/nyx.json`, through `NyxConfig` and `ConfigManager`). Add the key to load, save and normalize.
+7. **Update `README.md`** when you add or change a user facing option or feature.
+8. **Do not add a library** unless the project already uses it.
+
+## Project map
+
+| Path | What it does |
+| --- | --- |
+| `NyxClient.java` | Mod entry. Loads config and modules, registers the HUD render callback. |
+| `config/NyxConfig.java` | Config data: keybind, option values, theme, `hudPos`, `favorites`. |
+| `config/ConfigManager.java` | Load/save `config/nyx.json`, normalize, named profiles in `config/nyx/configs/<name>.json`. |
+| `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
+| `gui/UiSound.java` | GUI click sounds. Toggle key `ui.sounds`. |
+| `theme/ThemeManager.java` | Palettes (11 presets + Custom), glass, opacity, blur, HEX colors, `palette()` helper. |
+| `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map), options, positions, reset. |
+| `hud/HudEditorScreen.java` | HUD edit mode: drag, map resize, snap, resets, ESC back to HUD settings. |
+| `module/Modules.java` | Module list and every option. Module ids are constants here. |
+| `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text). |
+| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `SnapTap.java` | Module logic. |
+| `friends/FriendsManager.java` | Friends list in config text `friends.list`. |
+| `mixin/*` | Mouse accessor, key binding snap tap, client frame/attack/use hooks for BlockHit. |
+
+## Build and check
+
+```sh
+export JAVA_HOME=/tmp/tools/jdk
+export PATH="$JAVA_HOME/bin:$PATH"
+export GRADLE_USER_HOME=/workspace/homes/b0ca701ebddc12b86d572193/.gradle
+./gradlew --console=plain build -q
+```
+
+- If `/tmp/tools/jdk` is missing, download Temurin 25:
+  `https://api.adoptium.net/v3/binary/latest/25/ga/linux/x64/jdk/hotspot/normal/eclipse`
+- Always set `GRADLE_USER_HOME` to the shared cache, or Gradle downloads everything again.
+- Commands stop after 5 minutes. A full compile takes about 2 minutes. A small change is fast.
+- **You cannot start Minecraft here.** You can only build. Say clearly in your report that in game look and behavior were not checked.
+
+## Git and push
+
+- Commit only when the user asks. Use identity `notdeathlyatall <notdeathlyatall@gmail.com>`.
+- End the commit message with:
+  `🤖 Generated with Freebuff` and `Co-Authored-By: Freebuff <noreply@freebuff.com>`
+- Push with the `cloud_git` tool (operation `push`, branch `main`). If the push is rejected, fetch and merge. Do not force push.
+- Work only in this chat folder and branch.
+
+## 1.21.11 API notes (things that cost time before)
+
+- `net.minecraft.item.SwordItem` does not exist. Check swords by item id path: `Registries.ITEM.getId(item).getPath().endsWith("_sword")`.
+- `SoundEvents.UI_BUTTON_CLICK` is a `RegistryEntry.Reference<SoundEvent>`. Use `PositionedSoundInstance.ui(entry, pitch)`.
+- `MinecraftClient.doAttack()Z` and `doItemUse()V` are private. BlockHit hooks them with mixins. `doAttack` RETURN covers manual clicks and AutoClicker clicks.
+- `ctx.getMatrices()` is a `Matrix3x2fStack` (`pushMatrix`, `translate`, `scale`, `popMatrix`).
+- GUI textures: `ctx.drawGuiTexture(RenderPipeline, Identifier, x, y, w, h)`.
+- Glass blur uses vanilla `Screen.applyBlur(ctx)`. It needs the video setting *Menu Background Blurriness* at 1 or more. The theme Blur slider only turns blur on or off.
+- Ping: `mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid()).getLatency()`.
+- The Donut SMP map image is loaded from `config/nyx/donut_map.png` as texture `nyx:donut_map`. No map data ships with the mod. The player marker needs config text `hud.map.cal` = `minX,maxX,minZ,maxZ`.
+- BlockHit "Lag" only extends the block hold time. It is not real network lag. Do not describe it as packet lag.
+
+## Instructions: what to do next
+
+These are the open requests from the project owner. Do them in this order.
+
+1. **"Limit to Items" must be a toggle for every module that can limit items.**
+   - AimAssist and AutoClicker already have a `limit_items` toggle. BlockHit does not. Add it to BlockHit with the same pattern: a toggle option `limit_items` plus a text option `limit_items_list` for the allowed items.
+   - Use the same list format as the other modules: display name, item id, group term (`swords`, `shovels`, `axes`, `pickaxes`, `blocks`, `hand`, `food`) or `slot 1` to `slot 9`. Reuse the existing item matching code if you can.
+   - The toggle label must be `Limit to Items`. Its description must say what "on" and "off" mean.
+   - Keep the default behavior close to the current behavior. BlockHit still needs a sword to block when the toggle is on.
+2. **Decide and state what a module does when nothing is held (empty hand).**
+   - Each module that has the item limit must have a clear rule for an empty hand: with `Limit to Items` **off**, the module must still work with an empty hand unless the module itself needs an item (BlockHit needs a sword to raise a block in vanilla, so it cannot block with an empty hand).
+   - Write the empty hand rule in the option description and in `README.md`.
+   - Add a separate toggle only if the owner asks for it. Do not invent extra options.
+3. Keep the BlockHit rules: real right-button press/release, no custom packets, friends are ignored by Predict.
+4. After the change: build, update `README.md`, commit, push to `main`, and report what you checked. State that in game behavior was not verified.
+
+## Status of things not yet checked in game
+
+- Theme presets, glass blur and opacity.
+- HUD rendering, HUD editor dragging and snapping.
+- UI sounds.
+- BlockHit blocking.
+- Friends and config profiles.
+- All of these compile and build. None of them has been seen in a running game.
