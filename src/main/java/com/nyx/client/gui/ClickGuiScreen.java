@@ -233,14 +233,24 @@ public class ClickGuiScreen extends Screen {
 
 		closeRect = new Rect(winX + winW - 3 - 8 - 14, titleTop + 6, 14, 14);
 
-		// Sidebar tabs
+		// Sidebar tabs: every tab except the pinned Settings tab, then Settings.
 		navRects.clear();
-		int navY = bodyTop + 8;
-		for (int i = 0; i < Category.values().length; i++) {
-			navRects.add(new Rect(sidebarX, navY, sidebarW, 22));
-			navY += 24;
+		int navTop = bodyTop + 8;
+		int navBottom = footerY - 8 - 22;
+		int navCount = Math.max(0, tabs.size() - 1);
+		int navStep = 24;
+		int navH = 22;
+		if (navCount > 0) {
+			int avail = navBottom - 4 - navTop;
+			navStep = Math.max(1, Math.min(24, avail / navCount));
+			navH = Math.max(1, Math.min(22, navStep - 2));
 		}
-		navRects.add(new Rect(sidebarX, footerY - 8 - 22, sidebarW, 22));
+		int navY = navTop;
+		for (int i = 0; i < navCount; i++) {
+			navRects.add(new Rect(sidebarX, navY, sidebarW, navH));
+			navY += navStep;
+		}
+		navRects.add(new Rect(sidebarX, navBottom, sidebarW, 22));
 
 		cards.clear();
 		settingRects.clear();
