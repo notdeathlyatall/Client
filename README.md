@@ -73,7 +73,7 @@ Generates clicks while you hold a mouse button. The rate stays between the Min C
 | Limit to Items | toggle | off | Only clicks while you hold a listed item. Empty list = any item in hand. |
 | Limit Items List | text | empty | Items AutoClicker clicks with. Same format as the AimAssist list below. |
 
-Left clicks are not slowed by the vanilla miss timer. Right clicks run at most once per tick, because vanilla processes item use once per tick.
+Both buttons can run up to the selected CPS, from 1 to 150. Left clicks are not slowed by the vanilla miss timer. Generated clicks go into the game's normal key-press queue, so the game handles each one. At the highest CPS Minecraft still decides how many item uses and hits it can process in a tick.
 
 ### Utility — Scaffold
 

@@ -37,13 +37,13 @@ import org.lwjgl.glfw.GLFW;
  */
 public final class AutoClicker {
 	private static final long NANOS_PER_SECOND = 1_000_000_000L;
-	/** Time between two steps of the CPS ladder. */
-	private static final long RAMP_STEP_NANOS = 300_000_000L;
-	private static final long RAMP_STEP_JITTER_NANOS = 150_000_000L;
+	/** Time between two steps of the CPS ladder. The ladder reaches max CPS in about one second. */
+	private static final long RAMP_STEP_NANOS = 120_000_000L;
+	private static final long RAMP_STEP_JITTER_NANOS = 60_000_000L;
 	/** Upper bound on ladder steps per frame so a long stall cannot skip the ramp. */
 	private static final int MAX_RAMP_STEPS_PER_FRAME = 8;
 	/** Upper bound on clicks one frame may queue, so a stall cannot burst. */
-	private static final int MAX_CLICKS_PER_FRAME = 32;
+	private static final int MAX_CLICKS_PER_FRAME = 64;
 
 	private static final Random random = new Random();
 	/** Increments once per client tick; used to allow one right click per tick. */
@@ -175,14 +175,12 @@ public final class AutoClicker {
 		}
 		clicker.ramp(now, low, high);
 
-		// Left clicks may fill the tick's attack loop; right clicks are limited to one
-		// action per tick, which is the fastest vanilla processes item use.
-		int budget = leftButton ? MAX_CLICKS_PER_FRAME : 1;
+		// Every generated press goes into vanilla's key-press queue and is handled by
+		// the game's own attack/use loops. This lets both buttons run up to the max CPS
+		// (150), not only one click per tick.
+		int budget = MAX_CLICKS_PER_FRAME;
 		while (budget-- > 0 && now >= clicker.nextClick) {
 			if (now < pauseUntil) {
-				break;
-			}
-			if (!leftButton && clicker.lastClickSerial == tickSerial) {
 				break;
 			}
 			click(client, module, clicker.button);
@@ -371,8 +369,9 @@ public final class AutoClicker {
 		}
 
 		/**
-		 * Moves the target CPS along the ladder: one CPS up per step until the maximum,
-		 * then one to two CPS down per step until the minimum, then up again.
+		 * Moves the target CPS along the ladder in about eight steps from min to max.
+		 * For example 8 to 150 reaches 150 in about one second, so a high CPS setting
+		 * works right away instead of staying near the minimum for a long time.
 		 */
 		private void ramp(long now, int minCps, int maxCps) {
 			int steps = 0;
@@ -380,12 +379,15 @@ public final class AutoClicker {
 				if (maxCps <= minCps) {
 					cps = minCps;
 				} else if (climbing) {
-					cps = Math.min(maxCps, cps + 1.0);
+					double step = Math.max(1.0, (maxCps - minCps) / 8.0);
+					cps = Math.min(maxCps, cps + step);
 					if (cps >= maxCps) {
+						cps = maxCps;
 						climbing = false;
 					}
 				} else {
-					cps = Math.max(minCps, cps - (1.0 + random.nextDouble()));
+					double step = Math.max(1.0, (maxCps - minCps) / 8.0) * (1.0 + random.nextDouble() * 0.5);
+					cps = Math.max(minCps, cps - step);
 					if (cps <= minCps) {
 						cps = minCps;
 						climbing = true;

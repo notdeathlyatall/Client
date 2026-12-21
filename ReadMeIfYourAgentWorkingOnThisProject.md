@@ -73,6 +73,7 @@ export GRADLE_USER_HOME=/workspace/homes/b0ca701ebddc12b86d572193/.gradle
 - Ping: `mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid()).getLatency()`.
 - The Donut SMP map image is loaded from `config/nyx/donut_map.png` as texture `nyx:donut_map`. No map data ships with the mod. The player marker needs config text `hud.map.cal` = `minX,maxX,minZ,maxZ`.
 - BlockHit "Lag" only extends the block hold time. It is not real network lag. Do not describe it as packet lag.
+- AutoClicker generated clicks use `Mouse.onMouseButton` press/release pairs. Vanilla queues each press in `KeyBinding` and the client tick processes all of them with `doAttack()` / `doItemUse()` loops, so more than one click per tick works. `MinecraftClientMixin` clears the vanilla attack cooldown for each generated attack. Do not add a one-click-per-tick cap; the CPS range is 1 to 150.
 
 ## Instructions: what to do next
 
