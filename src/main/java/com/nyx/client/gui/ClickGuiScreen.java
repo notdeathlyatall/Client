@@ -14,6 +14,11 @@ import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
 import com.nyx.client.module.Option;
 import com.nyx.client.module.OptionType;
+import com.nyx.client.theme.ThemeManager;
+import com.nyx.client.hud.HudEditorScreen;
+import com.nyx.client.hud.HudManager;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -30,21 +35,45 @@ import net.minecraft.util.Formatting;
  */
 public class ClickGuiScreen extends Screen {
 	/* ---------- palette ---------- */
-	private static final int BLACK = 0xFF000000;
-	private static final int PANEL = 0xFF0D0616;
-	private static final int PANEL2 = 0xFF130A1F;
-	private static final int PANEL3 = 0xFF1A0D2B;
-	private static final int LINE = 0xFF33184F;
-	private static final int LINE2 = 0xFF4A2470;
-	private static final int PURPLE = 0xFFA855F7;
-	private static final int PURPLE_HI = 0xFFDCB8FF;
-	private static final int PURPLE_LO = 0xFF7C3AED;
-	private static final int PURPLE_DIM = 0xFF3B1D5E;
-	private static final int TEXT = 0xFFEFE6FF;
-	private static final int MUTED = 0xFFA58CC4;
-	private static final int OFF = 0xFF241536;
-	private static final int WHITE = 0xFFFFFFFF;
-	private static final int DIM = 0xE8050208;
+
+	private final ThemeManager.Palette pal = ThemeManager.palette();
+	private String settingsPage = "general";
+	private String editingThemeKey = null;
+	private String editingThemeText = "";
+	private String themeError = null;
+	private String draggingThemeSlider = null;
+	private double themeScroll = 0;
+	private double maxThemeScroll = 0;
+	private Rect themeClip = new Rect(0, 0, 0, 0);
+	private final List<ThemeHit> themeHits = new ArrayList<>();
+	private final List<ThemeHit> settingsTabHits = new ArrayList<>();
+	private static final String[][] SETTINGS_TABS = { { "general", "GENERAL" }, { "theme", "THEME" }, { "hud", "HUD" } };
+	private final List<ThemeHit> hudHits = new ArrayList<>();
+	private final java.util.Set<String> openHudSections = new java.util.HashSet<>();
+	private String draggingHudSlider = null;
+	private String hudEditKey = null;
+	private String hudEditText = "";
+	private static final Map<String, String[][]> HUD_MODES = new LinkedHashMap<>();
+	private static final Map<String, double[]> HUD_SLIDERS = new LinkedHashMap<>();
+	static {
+		HUD_MODES.put("hud.fps.format", new String[][] { { "LABEL_FIRST", "FPS: 240" }, { "LABEL_LAST", "240 FPS" }, { "VALUE_ONLY", "240" } });
+		HUD_MODES.put("hud.arraylist.corner", new String[][] { { "TOP_RIGHT", "TOP RIGHT" }, { "TOP_LEFT", "TOP LEFT" }, { "BOTTOM_RIGHT", "BOTTOM RIGHT" }, { "BOTTOM_LEFT", "BOTTOM LEFT" }, { "CUSTOM", "CUSTOM" } });
+		HUD_SLIDERS.put("hud.scale", new double[] { 0.5, 2.0, 0.05 });
+		HUD_SLIDERS.put("hud.opacity", new double[] { 20, 100, 1 });
+		HUD_SLIDERS.put("hud.spacing", new double[] { 0, 8, 1 });
+		HUD_SLIDERS.put("hud.fps.interval", new double[] { 1, 40, 1 });
+		HUD_SLIDERS.put("hud.arraylist.size", new double[] { 0.5, 1.5, 0.05 });
+		HUD_SLIDERS.put("hud.arraylist.gap", new double[] { 0, 6, 1 });
+		HUD_SLIDERS.put("hud.arraylist.pad", new double[] { 2, 10, 1 });
+		HUD_SLIDERS.put("hud.arraylist.speed", new double[] { 1, 10, 1 });
+		HUD_SLIDERS.put("hud.map.size", new double[] { 60, 240, 4 });
+		HUD_SLIDERS.put("hud.map.zoom", new double[] { 0.5, 4.0, 0.1 });
+		HUD_SLIDERS.put("hud.map.opacity", new double[] { 20, 100, 1 });
+	}
+
+
+	private record ThemeHit(String kind, String arg, Rect r) {
+	}
 
 	private static final int TITLE_H = 26;
 	private static final int FOOTER_H = 18;
@@ -108,6 +137,12 @@ public class ClickGuiScreen extends Screen {
 		tabs.add(new Tab(null, true, "SETTINGS"));
 	}
 
+	public ClickGuiScreen(String page, boolean settings) {
+		this();
+		showingSettings = settings;
+		settingsPage = page;
+	}
+
 	@Override
 	public boolean shouldPause() {
 		return false;
@@ -116,6 +151,8 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public void removed() {
 		finishEditing();
+		finishThemeEdit();
+		finishHudEdit();
 		listening = false;
 		dragging = null;
 		draggingOption = null;
@@ -197,7 +234,7 @@ public class ClickGuiScreen extends Screen {
 
 		if (showingSettings) {
 			int sx = contentX + 12;
-			int sy = bodyTop + 34;
+			int sy = bodyTop + 50;
 			int keyW = Math.min(150, Math.max(80, contentRight - 12 - sx - 20 - 62 - 10));
 			rebindRect = new Rect(sx + 8, sy + 54, keyW + 2, 24);
 			resetRect = new Rect(sx + 8 + keyW + 10, sy + 54, 62 + 2, 24);
@@ -259,8 +296,13 @@ public class ClickGuiScreen extends Screen {
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		updateLayout();
 
-		// Hard dark backdrop. No blur and no smooth fade.
-		ctx.fill(0, 0, this.width, this.height, DIM);
+		// Glass theme: vanilla menu blur runs once per frame (cached by the game),
+		// then our translucent fills draw over the blurred world. When the game's
+		// blur setting is 0 the blur call does nothing and the theme still works.
+		if (ThemeManager.isGlass() && ThemeManager.blur() > 0 && this.client != null && this.client.world != null) {
+			this.applyBlur(ctx);
+		}
+		ctx.fill(0, 0, this.width, this.height, pal.backdrop);
 
 		drawWindow(ctx, mouseX, mouseY);
 	}
@@ -272,13 +314,13 @@ public class ClickGuiScreen extends Screen {
 		int innerBottom = winY + winH - 3;
 
 		// Hard offset shadows: purple rim first, then black.
-		ctx.fill(winX + 9, winY + 9, winX + winW + 9, winY + winH + 9, PURPLE_DIM);
-		ctx.fill(winX + 6, winY + 6, winX + winW + 6, winY + winH + 6, BLACK);
+		ctx.fill(winX + 9, winY + 9, winX + winW + 9, winY + winH + 9, pal.primaryDim);
+		ctx.fill(winX + 6, winY + 6, winX + winW + 6, winY + winH + 6, pal.black);
 		// Frame: black ring, purple border, black inner line, dark panel.
-		ctx.fill(winX - 3, winY - 3, winX + winW + 3, winY + winH + 3, BLACK);
-		ctx.fill(winX, winY, winX + winW, winY + winH, PURPLE_LO);
-		ctx.fill(winX + 2, winY + 2, winX + winW - 2, winY + winH - 2, BLACK);
-		ctx.fill(left, innerTop, right, innerBottom, PANEL);
+		ctx.fill(winX - 3, winY - 3, winX + winW + 3, winY + winH + 3, pal.black);
+		ctx.fill(winX, winY, winX + winW, winY + winH, pal.primaryLo);
+		ctx.fill(winX + 2, winY + 2, winX + winW - 2, winY + winH - 2, pal.black);
+		ctx.fill(left, innerTop, right, innerBottom, pal.panel);
 
 		drawTitleBar(ctx, left, right, mouseX, mouseY);
 		drawSidebar(ctx, mouseX, mouseY);
@@ -295,19 +337,19 @@ public class ClickGuiScreen extends Screen {
 			for (int gx = left; gx < right; gx += 4) {
 				boolean light = (((gx - left) / 4) + ((gy - top) / 4)) % 2 == 0;
 				ctx.fill(gx, gy, Math.min(gx + 4, right), Math.min(gy + 4, bottom),
-						light ? 0xFF1B0C30 : 0xFF120820);
+						light ? pal.checkA : pal.checkB);
 			}
 		}
-		ctx.fill(left, bottom, right, bodyTop, PURPLE_LO);
+		ctx.fill(left, bottom, right, bodyTop, pal.primaryLo);
 
 		// Pixel mark
 		int mx = left + 11;
 		int my = top + 9;
-		ctx.fill(mx + 1, my + 1, mx + 9, my + 9, BLACK);
-		ctx.fill(mx, my, mx + 8, my + 8, PURPLE);
-		ctx.fill(mx + 4, my + 4, mx + 8, my + 8, PURPLE_LO);
+		ctx.fill(mx + 1, my + 1, mx + 9, my + 9, pal.black);
+		ctx.fill(mx, my, mx + 8, my + 8, pal.primary);
+		ctx.fill(mx + 4, my + 4, mx + 8, my + 8, pal.primaryLo);
 
-		drawBold(ctx, "NYX // CLICK GUI", mx + 13, top + 9, PURPLE_HI, true);
+		drawBold(ctx, "NYX // CLICK GUI", mx + 13, top + 9, pal.accent, true);
 
 		// Key chip
 		String keyText = "KEY // " + keyName(ConfigManager.get().menuKey);
@@ -315,26 +357,26 @@ public class ClickGuiScreen extends Screen {
 		int chipX = closeRect.x - 8 - chipW;
 		int chipY = top + 6;
 		if (chipX > mx + 13 + 110) {
-			ctx.fill(chipX - 1, chipY - 1, chipX + chipW + 1, chipY + 15, BLACK);
-			ctx.fill(chipX, chipY, chipX + chipW, chipY + 14, 0xFF0A0412);
-			ctx.drawText(textRenderer, keyText, chipX + 4, chipY + 3, PURPLE_HI, false);
+			ctx.fill(chipX - 1, chipY - 1, chipX + chipW + 1, chipY + 15, pal.black);
+			ctx.fill(chipX, chipY, chipX + chipW, chipY + 14, pal.chipBg);
+			ctx.drawText(textRenderer, keyText, chipX + 4, chipY + 3, pal.accent, false);
 		}
 
 		// Close button
 		boolean hover = closeRect.contains(mouseX, mouseY);
-		ctx.fill(closeRect.x, closeRect.y, closeRect.right(), closeRect.bottom(), hover ? PURPLE_HI : LINE2);
-		ctx.fill(closeRect.x + 1, closeRect.y + 1, closeRect.right() - 1, closeRect.bottom() - 1, hover ? PURPLE : 0xFF0A0412);
+		ctx.fill(closeRect.x, closeRect.y, closeRect.right(), closeRect.bottom(), hover ? pal.accent : pal.line2);
+		ctx.fill(closeRect.x + 1, closeRect.y + 1, closeRect.right() - 1, closeRect.bottom() - 1, hover ? pal.primary : pal.chipBg);
 		int xw = textRenderer.getWidth("X");
-		ctx.drawText(textRenderer, "X", closeRect.x + (14 - xw) / 2, closeRect.y + 3, hover ? BLACK : PURPLE_HI, false);
+		ctx.drawText(textRenderer, "X", closeRect.x + (14 - xw) / 2, closeRect.y + 3, hover ? pal.black : pal.accent, false);
 	}
 
 	private void drawSidebar(DrawContext ctx, int mouseX, int mouseY) {
-		ctx.fill(sidebarX, bodyTop, sidebarX + sidebarW, footerY, PANEL2);
-		ctx.fill(sidebarX + sidebarW, bodyTop, sidebarX + sidebarW + 2, footerY, LINE);
+		ctx.fill(sidebarX, bodyTop, sidebarX + sidebarW, footerY, pal.panel2);
+		ctx.fill(sidebarX + sidebarW, bodyTop, sidebarX + sidebarW + 2, footerY, pal.line);
 
 		// Divider above the pinned Settings tab
 		Rect settingsRect = navRects.get(navRects.size() - 1);
-		ctx.fill(sidebarX, settingsRect.y - 8, sidebarX + sidebarW, settingsRect.y - 6, LINE);
+		ctx.fill(sidebarX, settingsRect.y - 8, sidebarX + sidebarW, settingsRect.y - 6, pal.line);
 
 		for (int i = 0; i < tabs.size(); i++) {
 			Tab tab = tabs.get(i);
@@ -343,16 +385,16 @@ public class ClickGuiScreen extends Screen {
 			boolean hover = r.contains(mouseX, mouseY);
 
 			if (active) {
-				ctx.fill(r.x, r.y, r.right(), r.bottom(), PURPLE_DIM);
-				ctx.fill(r.x, r.y, r.x + 3, r.bottom(), PURPLE);
+				ctx.fill(r.x, r.y, r.right(), r.bottom(), pal.primaryDim);
+				ctx.fill(r.x, r.y, r.x + 3, r.bottom(), pal.primary);
 			} else if (hover) {
-				ctx.fill(r.x, r.y, r.right(), r.bottom(), PANEL3);
+				ctx.fill(r.x, r.y, r.right(), r.bottom(), pal.panel3);
 			}
 
-			int blip = active ? PURPLE_HI : (hover ? TEXT : MUTED);
+			int blip = active ? pal.accent : (hover ? pal.text : pal.muted);
 			ctx.fill(r.x + 10, r.y + 9, r.x + 14, r.y + 13, blip);
 
-			int color = active ? WHITE : (hover ? TEXT : MUTED);
+			int color = active ? pal.white : (hover ? pal.text : pal.muted);
 			if (active) {
 				drawBold(ctx, tab.label, r.x + 19, r.y + 7, color, true);
 			} else {
@@ -366,9 +408,9 @@ public class ClickGuiScreen extends Screen {
 		String title = showingSettings ? "SETTINGS" : category.title;
 		int count = Modules.byCategory(category).size();
 		String sub = showingSettings ? "CLIENT CONFIG" : count + (count == 1 ? " MODULE" : " MODULES");
-		drawBold(ctx, title, contentX + 12, bodyTop + 9, PURPLE_HI, true);
-		ctx.drawText(textRenderer, sub, contentRight - 12 - textRenderer.getWidth(sub), bodyTop + 10, MUTED, false);
-		ctx.fill(contentX + 10, bodyTop + 22, contentRight - 10, bodyTop + 24, LINE);
+		drawBold(ctx, title, contentX + 12, bodyTop + 9, pal.accent, true);
+		ctx.drawText(textRenderer, sub, contentRight - 12 - textRenderer.getWidth(sub), bodyTop + 10, pal.muted, false);
+		ctx.fill(contentX + 10, bodyTop + 22, contentRight - 10, bodyTop + 24, pal.line);
 
 		if (showingSettings) {
 			drawSettings(ctx, mouseX, mouseY);
@@ -386,7 +428,7 @@ public class ClickGuiScreen extends Screen {
 		if (cards.isEmpty()) {
 			String empty = "NO MODULES IN THIS SECTION";
 			ctx.drawText(textRenderer, empty, contentX + (contentRight - contentX - textRenderer.getWidth(empty)) / 2,
-					listTop + Math.max(8, (listBottom - listTop) / 2 - 6), MUTED, false);
+					listTop + Math.max(8, (listBottom - listTop) / 2 - 6), pal.muted, false);
 		}
 
 		// Scrollbar
@@ -395,10 +437,10 @@ public class ClickGuiScreen extends Screen {
 			int totalH = viewH + (int) maxScroll;
 			int thumbH = Math.max(14, (int) ((long) viewH * viewH / totalH));
 			int trackX = contentRight - 8;
-			ctx.fill(trackX, listTop, trackX + 4, listBottom, 0xFF0A0410);
+			ctx.fill(trackX, listTop, trackX + 4, listBottom, pal.scrollTrack);
 			int thumbY = listTop + (int) Math.round((viewH - thumbH) * (scroll / maxScroll));
-			ctx.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, PURPLE_DIM);
-			ctx.fill(trackX, thumbY, trackX + 1, thumbY + thumbH, PURPLE_LO);
+			ctx.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, pal.primaryDim);
+			ctx.fill(trackX, thumbY, trackX + 1, thumbY + thumbH, pal.primaryLo);
 		}
 	}
 
@@ -407,21 +449,21 @@ public class ClickGuiScreen extends Screen {
 		boolean on = m.getType() == ModuleType.TOGGLE && m.isEnabled();
 
 		// Hard shadow
-		ctx.fill(c.x + 3, c.y + 3, c.x + c.w + 3, c.y + c.h + 3, BLACK);
+		ctx.fill(c.x + 3, c.y + 3, c.x + c.w + 3, c.y + c.h + 3, pal.black);
 		// 2px border, inner fill
-		ctx.fill(c.x, c.y, c.x + c.w, c.y + c.h, on ? PURPLE : (hover ? LINE2 : LINE));
-		ctx.fill(c.x + 2, c.y + 2, c.x + c.w - 2, c.y + c.h - 2, on ? 0xFF150A24 : PANEL2);
-		if (on) ctx.fill(c.x + 2, c.y + 2, c.x + 4, c.y + c.h - 2, PURPLE);
+		ctx.fill(c.x, c.y, c.x + c.w, c.y + c.h, on ? pal.primary : (hover ? pal.hover : pal.line));
+		ctx.fill(c.x + 2, c.y + 2, c.x + c.w - 2, c.y + c.h - 2, on ? pal.cardOnBg : pal.panel2);
+		if (on) ctx.fill(c.x + 2, c.y + 2, c.x + 4, c.y + c.h - 2, pal.primary);
 
 		if (!m.getSettings().isEmpty()) {
-			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? WHITE : TEXT, true);
+			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? pal.white : pal.text, true);
 			String info = m.getInfo();
 			if (info != null) {
 				int ix = c.x + c.w - 8 - 24 - 4 - textRenderer.getWidth(info);
-				ctx.drawText(textRenderer, info, ix, c.y + 6, MUTED, false);
+				ctx.drawText(textRenderer, info, ix, c.y + 6, pal.muted, false);
 			}
 			drawToggleSwitch(ctx, c, on);
-			ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 17, MUTED, false);
+			ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 17, pal.muted, false);
 			if (m == expandedModule) {
 				for (SettingRect r : settingRects) {
 					if (r.module == m) drawOption(ctx, r, mouseX, mouseY);
@@ -430,51 +472,51 @@ public class ClickGuiScreen extends Screen {
 			return;
 		}
 
-		drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? WHITE : TEXT, true);
+		drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? pal.white : pal.text, true);
 
 		switch (m.getType()) {
 			case TOGGLE -> {
 				int sw = 22, sh = 11;
 				int sx = c.x + c.w - 8 - sw;
 				int sy = c.y + 6;
-				ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, on ? PURPLE_HI : BLACK);
-				ctx.fill(sx, sy, sx + sw, sy + sh, on ? PURPLE_LO : OFF);
+				ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, on ? pal.accent : pal.black);
+				ctx.fill(sx, sy, sx + sw, sy + sh, on ? pal.primaryLo : pal.off);
 				int kx = on ? sx + sw - 3 - 7 : sx + 3;
 				int ky = sy + 2;
-				ctx.fill(kx - 1, ky - 1, kx + 8, ky + 8, BLACK);
-				ctx.fill(kx, ky, kx + 7, ky + 7, on ? WHITE : MUTED);
-				ctx.fill(kx, ky, kx + 7, ky + 1, on ? PURPLE_HI : 0xFFCDBBE6);
-				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 19, MUTED, false);
+				ctx.fill(kx - 1, ky - 1, kx + 8, ky + 8, pal.black);
+				ctx.fill(kx, ky, kx + 7, ky + 7, on ? pal.white : pal.muted);
+				ctx.fill(kx, ky, kx + 7, ky + 1, on ? pal.accent : pal.knobHi);
+				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 19, pal.muted, false);
 			}
 			case SLIDER -> {
 				String val = m.formatValue();
-				ctx.drawText(textRenderer, val, c.x + c.w - 8 - textRenderer.getWidth(val), c.y + 6, PURPLE_HI, true);
-				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 18, MUTED, false);
+				ctx.drawText(textRenderer, val, c.x + c.w - 8 - textRenderer.getWidth(val), c.y + 6, pal.accent, true);
+				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 18, pal.muted, false);
 
 				int tx = c.x + 8, tw = c.w - 16, ty = c.y + 36, th = 6;
-				ctx.fill(tx - 1, ty - 1, tx + tw + 1, ty + th + 1, BLACK);
+				ctx.fill(tx - 1, ty - 1, tx + tw + 1, ty + th + 1, pal.black);
 				for (int bx = 0, i = 0; bx < tw; bx += 4, i++) {
-					ctx.fill(tx + bx, ty, tx + Math.min(bx + 4, tw), ty + th, i % 2 == 0 ? LINE2 : 0xFF28153F);
+					ctx.fill(tx + bx, ty, tx + Math.min(bx + 4, tw), ty + th, i % 2 == 0 ? pal.line2 : pal.trackAlt);
 				}
 				double ratio = (m.getValue() - m.getMin()) / (m.getMax() - m.getMin());
 				int fillW = (int) Math.round(tw * ratio);
 				if (fillW > 0) {
-					ctx.fill(tx, ty, tx + fillW, ty + th, PURPLE_LO);
-					ctx.fill(tx, ty, tx + fillW, ty + 1, PURPLE);
+					ctx.fill(tx, ty, tx + fillW, ty + th, pal.primaryLo);
+					ctx.fill(tx, ty, tx + fillW, ty + 1, pal.primary);
 				}
 				int kx = tx + (int) Math.round((tw - 4) * ratio);
-				ctx.fill(kx - 1, ty - 3, kx + 5, ty + 9, BLACK);
-				ctx.fill(kx, ty - 2, kx + 4, ty + 8, PURPLE_HI);
-				ctx.fill(kx, ty - 2, kx + 4, ty - 1, WHITE);
+				ctx.fill(kx - 1, ty - 3, kx + 5, ty + 9, pal.black);
+				ctx.fill(kx, ty - 2, kx + 4, ty + 8, pal.accent);
+				ctx.fill(kx, ty - 2, kx + 4, ty - 1, pal.white);
 			}
 			case MODE -> {
-				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 18, MUTED, false);
+				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 18, pal.muted, false);
 				int bx = c.x + 8, bw = c.w - 16, by = c.y + 31, bh = 14;
-				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, hover ? PURPLE : LINE2);
-				ctx.fill(bx, by, bx + bw, by + bh, hover ? PANEL3 : 0xFF0A0412);
-				ctx.drawText(textRenderer, m.getMode(), bx + 5, by + 3, PURPLE_HI, true);
+				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, hover ? pal.primary : pal.line2);
+				ctx.fill(bx, by, bx + bw, by + bh, hover ? pal.panel3 : pal.chipBg);
+				ctx.drawText(textRenderer, m.getMode(), bx + 5, by + 3, pal.accent, true);
 				String arrows = "< >";
-				ctx.drawText(textRenderer, arrows, bx + bw - 5 - textRenderer.getWidth(arrows), by + 3, MUTED, false);
+				ctx.drawText(textRenderer, arrows, bx + bw - 5 - textRenderer.getWidth(arrows), by + 3, pal.muted, false);
 			}
 		}
 	}
@@ -483,13 +525,13 @@ public class ClickGuiScreen extends Screen {
 		int sw = 22, sh = 11;
 		int sx = c.x + c.w - 8 - sw;
 		int sy = c.y + 6;
-		ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, on ? PURPLE_HI : BLACK);
-		ctx.fill(sx, sy, sx + sw, sy + sh, on ? PURPLE_LO : OFF);
+		ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, on ? pal.accent : pal.black);
+		ctx.fill(sx, sy, sx + sw, sy + sh, on ? pal.primaryLo : pal.off);
 		int kx = on ? sx + sw - 3 - 7 : sx + 3;
 		int ky = sy + 2;
-		ctx.fill(kx - 1, ky - 1, kx + 8, ky + 8, BLACK);
-		ctx.fill(kx, ky, kx + 7, ky + 7, on ? WHITE : MUTED);
-		ctx.fill(kx, ky, kx + 7, ky + 1, on ? PURPLE_HI : 0xFFCDBBE6);
+		ctx.fill(kx - 1, ky - 1, kx + 8, ky + 8, pal.black);
+		ctx.fill(kx, ky, kx + 7, ky + 7, on ? pal.white : pal.muted);
+		ctx.fill(kx, ky, kx + 7, ky + 1, on ? pal.accent : pal.knobHi);
 	}
 
 	private String fitText(String text, int width) {
@@ -511,58 +553,58 @@ public class ClickGuiScreen extends Screen {
 		switch (o.getType()) {
 			case TOGGLE -> {
 				boolean on = o.isEnabled();
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 5, on ? TEXT : MUTED, false);
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 5, on ? pal.text : pal.muted, false);
 				int bx = x + w - 12, by = y + 4;
-				ctx.fill(bx - 1, by - 1, bx + 10, by + 10, on ? PURPLE_HI : (hover ? LINE2 : LINE));
-				ctx.fill(bx, by, bx + 9, by + 9, on ? PURPLE : OFF);
-				if (on) ctx.fill(bx + 2, by + 2, bx + 7, by + 7, PURPLE_HI);
+				ctx.fill(bx - 1, by - 1, bx + 10, by + 10, on ? pal.accent : (hover ? pal.hover : pal.line));
+				ctx.fill(bx, by, bx + 9, by + 9, on ? pal.primary : pal.off);
+				if (on) ctx.fill(bx + 2, by + 2, bx + 7, by + 7, pal.accent);
 			}
 			case MODE -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 6, MUTED, false);
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 6, pal.muted, false);
 				String arrows = "< >";
 				int aw = textRenderer.getWidth(arrows);
-				ctx.drawText(textRenderer, arrows, x + w - 2 - aw, y + 6, MUTED, false);
+				ctx.drawText(textRenderer, arrows, x + w - 2 - aw, y + 6, pal.muted, false);
 				String value = o.getMode();
 				ctx.drawText(textRenderer, value, x + w - 2 - aw - 4 - textRenderer.getWidth(value), y + 6,
-						hover ? PURPLE_HI : TEXT, true);
+						hover ? pal.accent : pal.text, true);
 			}
 			case SLIDER -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 4, MUTED, false);
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 4, pal.muted, false);
 				String val = o.formatValue();
-				ctx.drawText(textRenderer, val, x + w - 2 - textRenderer.getWidth(val), y + 4, PURPLE_HI, true);
+				ctx.drawText(textRenderer, val, x + w - 2 - textRenderer.getWidth(val), y + 4, pal.accent, true);
 				int tx = x + 2, tw = w - 4, ty = y + 17, th = 5;
-				ctx.fill(tx - 1, ty - 1, tx + tw + 1, ty + th + 1, BLACK);
-				ctx.fill(tx, ty, tx + tw, ty + th, LINE2);
+				ctx.fill(tx - 1, ty - 1, tx + tw + 1, ty + th + 1, pal.black);
+				ctx.fill(tx, ty, tx + tw, ty + th, pal.line2);
 				double ratio = (o.getValue() - o.getMin()) / (o.getMax() - o.getMin());
 				int fillW = (int) Math.round(tw * ratio);
-				if (fillW > 0) ctx.fill(tx, ty, tx + fillW, ty + th, PURPLE_LO);
+				if (fillW > 0) ctx.fill(tx, ty, tx + fillW, ty + th, pal.primaryLo);
 				int kx = tx + (int) Math.round((tw - 3) * ratio);
-				ctx.fill(kx - 1, ty - 3, kx + 4, ty + th + 3, BLACK);
-				ctx.fill(kx, ty - 2, kx + 3, ty + th + 2, hover ? PURPLE_HI : PURPLE);
+				ctx.fill(kx - 1, ty - 3, kx + 4, ty + th + 3, pal.black);
+				ctx.fill(kx, ty - 2, kx + 3, ty + th + 2, hover ? pal.accent : pal.primary);
 			}
 			case TEXT -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, MUTED, false);
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, pal.muted, false);
 				int bx = x + 2, by = y + 14, bw = w - 4, bh = 16;
-				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? PURPLE_HI : (hover ? LINE2 : LINE));
-				ctx.fill(bx, by, bx + bw, by + bh, 0xFF0A0412);
+				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? pal.accent : (hover ? pal.hover : pal.line));
+				ctx.fill(bx, by, bx + bw, by + bh, pal.chipBg);
 				String shown = o.getText();
 				boolean empty = shown.isEmpty();
 				if (empty && !editing) shown = "CLICK TO EDIT";
 				if (editing) shown = shown + "_";
 				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
-						(empty && !editing) ? PURPLE_DIM : TEXT, false);
+						(empty && !editing) ? pal.primaryDim : pal.text, false);
 			}
 			case NUMBER -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, MUTED, false);
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, pal.muted, false);
 				int bx = x + 2, by = y + 14, bw = w - 4, bh = 16;
-				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? PURPLE_HI : (hover ? LINE2 : LINE));
-				ctx.fill(bx, by, bx + bw, by + bh, 0xFF0A0412);
+				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? pal.accent : (hover ? pal.hover : pal.line));
+				ctx.fill(bx, by, bx + bw, by + bh, pal.chipBg);
 				String shown = o.getText();
 				boolean empty = shown.isEmpty();
 				if (empty && !editing) shown = "TYPE " + (long) o.getMin() + "-" + (long) o.getMax();
 				if (editing) shown = shown + "_";
 				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
-						(empty && !editing) ? PURPLE_DIM : TEXT, false);
+						(empty && !editing) ? pal.primaryDim : pal.text, false);
 			}
 		}
 	}
@@ -587,26 +629,35 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private void drawSettings(DrawContext ctx, int mouseX, int mouseY) {
+		drawSettingsTabs(ctx, mouseX, mouseY);
+		if (settingsPage.equals("theme")) {
+			drawThemePage(ctx, mouseX, mouseY);
+			return;
+		}
+		if (settingsPage.equals("hud")) {
+			drawHudPage(ctx, mouseX, mouseY);
+			return;
+		}
 		int sx = contentX + 12;
-		int sy = bodyTop + 34;
+		int sy = bodyTop + 50;
 		int sw = Math.max(160, contentRight - 12 - sx);
 		int sh = 92;
 		long t = System.currentTimeMillis();
 		boolean pulse = (t / 400) % 2 == 0;
 
-		ctx.fill(sx + 4, sy + 4, sx + sw + 4, sy + sh + 4, BLACK);
-		ctx.fill(sx, sy, sx + sw, sy + sh, listening ? PURPLE : LINE);
-		ctx.fill(sx + 2, sy + 2, sx + sw - 2, sy + sh - 2, listening ? 0xFF150A24 : PANEL2);
-		if (listening) ctx.fill(sx + 2, sy + 2, sx + 4, sy + sh - 2, PURPLE);
+		ctx.fill(sx + 4, sy + 4, sx + sw + 4, sy + sh + 4, pal.black);
+		ctx.fill(sx, sy, sx + sw, sy + sh, listening ? pal.primary : pal.line);
+		ctx.fill(sx + 2, sy + 2, sx + sw - 2, sy + sh - 2, listening ? pal.cardOnBg : pal.panel2);
+		if (listening) ctx.fill(sx + 2, sy + 2, sx + 4, sy + sh - 2, pal.primary);
 
-		drawBold(ctx, "MENU KEY", sx + 10, sy + 10, PURPLE_HI, true);
-		ctx.drawText(textRenderer, "Opens and closes this menu. Default key: Right Alt.", sx + 10, sy + 24, MUTED, false);
+		drawBold(ctx, "MENU KEY", sx + 10, sy + 10, pal.accent, true);
+		ctx.drawText(textRenderer, "Opens and closes this menu. Default key: Right Alt.", sx + 10, sy + 24, pal.muted, false);
 
 		if (listening) {
-			ctx.drawText(textRenderer, "> PRESS ANY KEY TO BIND - ESC TO CANCEL", sx + 10, sy + 38, pulse ? PURPLE_HI : WHITE, true);
+			ctx.drawText(textRenderer, "> PRESS ANY KEY TO BIND - ESC TO CANCEL", sx + 10, sy + 38, pulse ? pal.accent : pal.white, true);
 		} else {
 			ctx.drawText(textRenderer, "CURRENT: " + keyName(ConfigManager.get().menuKey) + "  -  DEFAULT: RIGHT ALT",
-					sx + 10, sy + 38, MUTED, false);
+					sx + 10, sy + 38, pal.muted, false);
 		}
 
 		// Key button
@@ -615,48 +666,481 @@ public class ClickGuiScreen extends Screen {
 		int by = sy + 54;
 		int bh = 22;
 		boolean keyHover = rebindRect.contains(mouseX, mouseY);
-		ctx.fill(bx + 2, by + 2, bx + keyW + 2, by + bh + 2, BLACK);
-		ctx.fill(bx - 2, by - 2, bx + keyW + 2, by + bh + 2, BLACK);
-		int keyBorder = listening ? (pulse ? PURPLE_HI : PURPLE) : PURPLE_HI;
-		int keyBg = listening ? (pulse ? 0xFF54208A : 0xFF2A0F45) : (keyHover ? PURPLE : PURPLE_LO);
+		ctx.fill(bx + 2, by + 2, bx + keyW + 2, by + bh + 2, pal.black);
+		ctx.fill(bx - 2, by - 2, bx + keyW + 2, by + bh + 2, pal.black);
+		int keyBorder = listening ? (pulse ? pal.accent : pal.primary) : pal.accent;
+		int keyBg = listening ? (pulse ? pal.listenBgHi : pal.listenBg) : (keyHover ? pal.primary : pal.primaryLo);
 		ctx.fill(bx, by, bx + keyW, by + bh, keyBorder);
 		ctx.fill(bx + 2, by + 2, bx + keyW - 2, by + bh - 2, keyBg);
 		String keyLabel = listening ? "PRESS A KEY..." : keyName(ConfigManager.get().menuKey);
 		ctx.drawText(textRenderer, keyLabel, bx + (keyW - textRenderer.getWidth(keyLabel)) / 2, by + 7,
-				WHITE, true);
+				pal.white, true);
 
 		// Reset button
 		int rx = bx + keyW + 10;
 		int rw = 58;
 		boolean resetHover = resetRect.contains(mouseX, mouseY);
-		ctx.fill(rx + 2, by + 2, rx + rw + 2, by + bh + 2, BLACK);
-		ctx.fill(rx - 2, by - 2, rx + rw + 2, by + bh + 2, BLACK);
-		ctx.fill(rx, by, rx + rw, by + bh, resetHover ? PURPLE_HI : LINE2);
-		ctx.fill(rx + 2, by + 2, rx + rw - 2, by + bh - 2, resetHover ? PURPLE_HI : PANEL3);
+		ctx.fill(rx + 2, by + 2, rx + rw + 2, by + bh + 2, pal.black);
+		ctx.fill(rx - 2, by - 2, rx + rw + 2, by + bh + 2, pal.black);
+		ctx.fill(rx, by, rx + rw, by + bh, resetHover ? pal.accent : pal.line2);
+		ctx.fill(rx + 2, by + 2, rx + rw - 2, by + bh - 2, resetHover ? pal.accent : pal.panel3);
 		String resetLabel = "RESET";
 		ctx.drawText(textRenderer, resetLabel, rx + (rw - textRenderer.getWidth(resetLabel)) / 2, by + 7,
-				resetHover ? BLACK : MUTED, !resetHover);
+				resetHover ? pal.black : pal.muted, !resetHover);
 
 		ctx.drawText(textRenderer, "TIP // ESC also closes this menu. Click the dark area to close it.",
-				sx, sy + sh + 10, MUTED, false);
+				sx, sy + sh + 10, pal.muted, false);
+	}
+
+	/* ---------- HUD settings page ---------- */
+
+	private int hudSection(DrawContext ctx, String id, String title, int sx, int y, int sw, int mouseX, int mouseY) {
+		boolean open = openHudSections.contains(id);
+		Rect r = new Rect(sx, y, sw, 16);
+		boolean hover = themeClip.contains(mouseX, mouseY) && r.contains(mouseX, mouseY);
+		ctx.fill(r.x, r.y, r.right(), r.bottom(), hover ? pal.hover : pal.line);
+		ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, pal.panel2);
+		ctx.drawText(textRenderer, (open ? "- " : "+ ") + title, r.x + 6, r.y + 4, open ? pal.accent : pal.text, false);
+		hudHits.add(new ThemeHit("hudsection", id, r));
+		return y + 18;
+	}
+
+	private int hudToggle(DrawContext ctx, String key, String label, int sx, int y, int sw, int mouseX, int mouseY) {
+		boolean on = HudManager.bool(key);
+		ctx.drawText(textRenderer, label, sx + 8, y + 4, pal.muted, false);
+		Rect r = new Rect(sx + sw - 42, y, 42, 16);
+		boolean hover = themeClip.contains(mouseX, mouseY) && r.contains(mouseX, mouseY);
+		ctx.fill(r.x, r.y, r.right(), r.bottom(), on ? pal.primary : (hover ? pal.hover : pal.line));
+		ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, on ? pal.primaryDim : pal.panel2);
+		String t = on ? "ON" : "OFF";
+		ctx.drawText(textRenderer, t, r.x + (42 - textRenderer.getWidth(t)) / 2, r.y + 4, on ? pal.white : pal.muted, false);
+		hudHits.add(new ThemeHit("hudtoggle", key, r));
+		return y + 18;
+	}
+
+	private int hudCycle(DrawContext ctx, String key, String label, int sx, int y, int sw, int mouseX, int mouseY) {
+		String[][] modes = HUD_MODES.get(key);
+		String cur = HudManager.mode(key, modes[0][0]);
+		String shown = modes[0][1];
+		for (String[] m : modes) if (m[0].equals(cur)) shown = m[1];
+		ctx.drawText(textRenderer, label, sx + 8, y + 4, pal.muted, false);
+		int bw = textRenderer.getWidth(shown) + 20;
+		Rect r = new Rect(sx + sw - bw, y, bw, 16);
+		boolean hover = themeClip.contains(mouseX, mouseY) && r.contains(mouseX, mouseY);
+		ctx.fill(r.x, r.y, r.right(), r.bottom(), hover ? pal.hover : pal.line);
+		ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, hover ? pal.panel3 : pal.panel2);
+		ctx.drawText(textRenderer, "< " + shown + " >", r.x + 5, r.y + 4, hover ? pal.accent : pal.text, false);
+		hudHits.add(new ThemeHit("hudcycle", key, r));
+		return y + 18;
+	}
+
+	private int hudSlider(DrawContext ctx, String key, String label, int sx, int y, int sw, int mouseX, int mouseY) {
+		double[] spec = HUD_SLIDERS.get(key);
+		double v = HudManager.num(key, spec[0]);
+		ctx.drawText(textRenderer, label, sx + 8, y + 4, pal.muted, false);
+		int bw = 110, bh = 16;
+		int bx = sx + sw - bw;
+		Rect bar = new Rect(bx, y, bw, bh);
+		boolean hover = themeClip.contains(mouseX, mouseY) && bar.contains(mouseX, mouseY);
+		ctx.fill(bx - 1, y - 1, bx + bw + 1, y + bh + 1, hover ? pal.accent : pal.line2);
+		ctx.fill(bx, y, bx + bw, y + bh, pal.panel2);
+		double ratio = (v - spec[0]) / Math.max(0.0001, spec[1] - spec[0]);
+		int fillW = (int) Math.round((bw - 8) * Math.max(0, Math.min(1, ratio)));
+		if (fillW > 0) {
+			ctx.fill(bx + 3, y + 6, bx + 3 + fillW, y + 10, pal.primaryLo);
+			ctx.fill(bx + 3, y + 6, bx + 3 + fillW, y + 7, pal.primary);
+		}
+		int kx = bx + 3 + fillW - 2;
+		ctx.fill(kx, y + 3, kx + 4, y + 13, hover ? pal.accent : pal.primary);
+		String val = spec[2] < 1 ? String.format(Locale.ROOT, "%.2f", v) : String.valueOf(Math.round(v));
+		if (key.equals("hud.opacity") || key.equals("hud.map.opacity")) val = Math.round(v) + "%";
+		ctx.drawText(textRenderer, val, sx + sw - 110 - 5 - textRenderer.getWidth(val), y + 4, pal.primaryDim | 0xFF000000, false);
+		hudHits.add(new ThemeHit("hudslider", key, bar));
+		return y + 18;
+	}
+
+	private int hudHex(DrawContext ctx, String key, String label, int sx, int y, int sw, int mouseX, int mouseY) {
+		ctx.drawText(textRenderer, label, sx + 8, y + 4, pal.muted, false);
+		int bw = 70, bh = 16;
+		Rect box = new Rect(sx + sw - bw, y, bw, bh);
+		boolean editing = key.equals(hudEditKey);
+		boolean hover = themeClip.contains(mouseX, mouseY) && box.contains(mouseX, mouseY);
+		String cur = HudManager.text(key, "");
+		int color = cur == null || cur.isEmpty() ? ThemeManager.palette().panel2 : ThemeManager.parseHex(cur);
+		if (color == 0) color = pal.panel2;
+		ctx.fill(box.x - 1, box.y - 1, box.right() + 1, box.bottom() + 1, editing ? pal.accent : (hover ? pal.hover : pal.line));
+		ctx.fill(box.x, box.y, box.right(), box.bottom(), ThemeManager.mix(color, 0xFF000000, 0.25f));
+		boolean dark = (((color >> 16) & 255) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114) < 128000;
+		String shown = editing ? hudEditText + "_" : (cur == null || cur.isEmpty() ? "AUTO" : cur);
+		ctx.drawText(textRenderer, shown, box.x + 4, box.y + 4, dark ? 0xFFF5F5F5 : 0xFF101010, false);
+		hudHits.add(new ThemeHit("hudhex", key, box));
+		return y + 18;
+	}
+
+	private void drawHudPage(DrawContext ctx, int mouseX, int mouseY) {
+		hudHits.clear();
+		int sx = contentX + 12;
+		int sw = contentRight - 12 - sx;
+		int clipTop = bodyTop + 48;
+		themeClip = new Rect(contentX + 6, clipTop, contentRight - contentX - 8, footerY - 2 - clipTop);
+		int y = clipTop + 2 - (int) themeScroll;
+		ctx.enableScissor(themeClip.x, themeClip.y, themeClip.right(), themeClip.bottom());
+
+		y = hudToggle(ctx, "hud.enabled", "HUD ENABLED", sx, y, sw, mouseX, mouseY);
+		y = hudSlider(ctx, "hud.scale", "GLOBAL SCALE", sx, y, sw, mouseX, mouseY);
+		y = hudSlider(ctx, "hud.opacity", "GLOBAL OPACITY", sx, y, sw, mouseX, mouseY);
+		y = hudSlider(ctx, "hud.spacing", "ELEMENT SPACING", sx, y, sw, mouseX, mouseY);
+
+		Rect ed = new Rect(sx, y + 3, 96, 18);
+		boolean hov = themeClip.contains(mouseX, mouseY) && ed.contains(mouseX, mouseY);
+		ctx.fill(ed.x, ed.y, ed.right(), ed.bottom(), hov ? pal.accent : pal.primary);
+		ctx.fill(ed.x + 1, ed.y + 1, ed.right() - 1, ed.bottom() - 1, pal.primaryDim);
+		String edl = "HUD EDITOR";
+		ctx.drawText(textRenderer, edl, ed.x + (96 - textRenderer.getWidth(edl)) / 2, ed.y + 5, hov ? pal.white : pal.text, false);
+		hudHits.add(new ThemeHit("hudbtn", "editor", ed));
+		Rect rs = new Rect(sx + 102, y + 3, 84, 18);
+		boolean hov2 = themeClip.contains(mouseX, mouseY) && rs.contains(mouseX, mouseY);
+		ctx.fill(rs.x, rs.y, rs.right(), rs.bottom(), hov2 ? pal.accent : pal.line2);
+		ctx.fill(rs.x + 1, rs.y + 1, rs.right() - 1, rs.bottom() - 1, hov2 ? pal.primaryDim : pal.panel3);
+		String rsl = "RESET HUD";
+		ctx.drawText(textRenderer, rsl, rs.x + (84 - textRenderer.getWidth(rsl)) / 2, rs.y + 5, hov2 ? pal.white : pal.text, false);
+		hudHits.add(new ThemeHit("hudbtn", "reset", rs));
+		ctx.drawText(textRenderer, "EDITOR: DRAG, G=SNAP, R=RESET ALL", sx + 192, y + 8, pal.muted, false);
+		y += 24;
+
+		y = hudSection(ctx, "fps", "FPS COUNTER", sx, y, sw, mouseX, mouseY);
+		if (openHudSections.contains("fps")) {
+			y = hudToggle(ctx, "hud.fps.show", "SHOW FPS", sx, y, sw, mouseX, mouseY);
+			y = hudCycle(ctx, "hud.fps.format", "FORMAT", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.fps.interval", "UPDATE INTERVAL (FRAMES)", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.fps.bg", "BACKGROUND", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.fps.border", "BORDER", sx, y, sw, mouseX, mouseY);
+			y = hudHex(ctx, "hud.fps.color", "TEXT COLOR (HEX, EMPTY = THEME)", sx, y, sw, mouseX, mouseY);
+		}
+		y = hudSection(ctx, "ping", "PING COUNTER", sx, y, sw, mouseX, mouseY);
+		if (openHudSections.contains("ping")) {
+			y = hudToggle(ctx, "hud.ping.show", "SHOW PING", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.ping.label", "PING LABEL", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.ping.bg", "BACKGROUND", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.ping.border", "BORDER", sx, y, sw, mouseX, mouseY);
+			y = hudHex(ctx, "hud.ping.color", "TEXT COLOR (HEX, EMPTY = THEME)", sx, y, sw, mouseX, mouseY);
+		}
+		y = hudSection(ctx, "arraylist", "ARRAY LIST", sx, y, sw, mouseX, mouseY);
+		if (openHudSections.contains("arraylist")) {
+			y = hudToggle(ctx, "hud.arraylist.show", "SHOW ARRAY LIST", sx, y, sw, mouseX, mouseY);
+			y = hudCycle(ctx, "hud.arraylist.corner", "ALIGNMENT", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.arraylist.size", "TEXT SIZE", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.arraylist.gap", "ITEM GAP", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.arraylist.pad", "PADDING", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.arraylist.speed", "ANIMATION SPEED", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.arraylist.bg", "MODULE BACKGROUND", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.arraylist.border", "BORDER", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.arraylist.suffix", "SHOW SUFFIX", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.arraylist.catcolor", "CATEGORY COLORS", sx, y, sw, mouseX, mouseY);
+			y = hudHex(ctx, "hud.arraylist.color", "TEXT COLOR OVERRIDE (HEX)", sx, y, sw, mouseX, mouseY);
+		}
+		y = hudSection(ctx, "map", "DONUT SMP REGION MAP", sx, y, sw, mouseX, mouseY);
+		if (openHudSections.contains("map")) {
+			y = hudToggle(ctx, "hud.map.show", "SHOW MAP", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.map.size", "MAP SIZE", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.map.zoom", "ZOOM", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.map.opacity", "MAP OPACITY", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.map.rounded", "ROUNDED CORNERS", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.map.border", "BORDER", sx, y, sw, mouseX, mouseY);
+			y = hudHex(ctx, "hud.map.color", "MAP TINT/COLOR (HEX)", sx, y, sw, mouseX, mouseY);
+			ctx.drawText(textRenderer, "MAP IMAGE: config/nyx/donut_map.png (F5 IN EDITOR RELOADS)", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
+			y += 16;
+		}
+		ctx.disableScissor();
+		int total = y - (clipTop + 2) + (int) themeScroll;
+		maxThemeScroll = Math.max(0, total - (themeClip.h - 2));
+		themeScroll = Math.max(0, Math.min(themeScroll, maxThemeScroll));
+	}
+
+	private void handleHudClick(double mx, double my) {
+		boolean inClip = themeClip.contains(mx, my);
+		for (ThemeHit h : hudHits) {
+			if (!inClip || !h.r.contains(mx, my)) continue;
+			switch (h.kind) {
+				case "hudsection" -> {
+					finishHudEdit();
+					if (!openHudSections.remove(h.arg)) openHudSections.add(h.arg);
+				}
+				case "hudtoggle" -> {
+					finishHudEdit();
+					HudManager.setBool(h.arg, !HudManager.bool(h.arg));
+				}
+				case "hudcycle" -> {
+					finishHudEdit();
+					String[][] modes = HUD_MODES.get(h.arg);
+					String cur = HudManager.mode(h.arg, modes[0][0]);
+					int idx = 0;
+					for (int i = 0; i < modes.length; i++) if (modes[i][0].equals(cur)) idx = i;
+					HudManager.setMode(h.arg, modes[(idx + 1) % modes.length][0]);
+				}
+				case "hudslider" -> {
+					finishHudEdit();
+					draggingHudSlider = h.arg;
+					setHudSliderFromMouse(h, mx);
+				}
+				case "hudhex" -> {
+					if (!h.arg.equals(hudEditKey)) {
+						finishHudEdit();
+						hudEditKey = h.arg;
+						hudEditText = HudManager.text(h.arg, "");
+						themeError = null;
+					}
+				}
+				case "hudbtn" -> {
+					finishHudEdit();
+					if (h.arg.equals("editor")) {
+						close();
+						if (this.client != null) this.client.setScreen(new HudEditorScreen());
+					} else {
+						HudManager.resetAll();
+					}
+				}
+				default -> {
+				}
+			}
+			return;
+		}
+		finishHudEdit();
+	}
+
+	private void setHudSliderFromMouse(ThemeHit h, double mx) {
+		double[] spec = HUD_SLIDERS.get(h.kind.equals("hudslider") ? h.arg : "");
+		if (spec == null) return;
+		double ratio = (mx - h.r.x) / Math.max(1, h.r.w);
+		ratio = Math.max(0, Math.min(1, ratio));
+		double v = spec[0] + ratio * (spec[1] - spec[0]);
+		v = Math.round(v / spec[2]) * spec[2];
+		v = Math.max(spec[0], Math.min(spec[1], v));
+		HudManager.setNum(h.arg, v);
+	}
+
+	private void finishHudEdit() {
+		if (hudEditKey == null) return;
+		String txt = hudEditText.trim();
+		if (txt.isEmpty()) {
+			HudManager.setText(hudEditKey, "");
+			themeError = null;
+		} else {
+			String hex = txt.startsWith("#") ? txt.substring(1) : txt;
+			if (ThemeManager.parseHex(hex) == 0) {
+				themeError = "BAD HEX - USE 6 OR 8 HEX DIGITS";
+			} else {
+				HudManager.setText(hudEditKey, hex.toUpperCase(Locale.ROOT));
+				themeError = null;
+			}
+		}
+		hudEditKey = null;
+		hudEditText = "";
+	}
+
+	private void drawSettingsTabs(DrawContext ctx, int mouseX, int mouseY) {
+		settingsTabHits.clear();
+		int x = contentX + 12;
+		int y = bodyTop + 28;
+		for (String[] t : SETTINGS_TABS) {
+			int w = textRenderer.getWidth(t[1]) + 14;
+			Rect r = new Rect(x, y, w, 16);
+			boolean active = settingsPage.equals(t[0]);
+			boolean hover = r.contains(mouseX, mouseY);
+			ctx.fill(r.x, r.y, r.right(), r.bottom(), active ? pal.primary : (hover ? pal.hover : pal.line));
+			ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, active ? pal.primaryDim : pal.panel2);
+			ctx.drawText(textRenderer, t[1], r.x + 7, r.y + 4, active ? pal.white : pal.muted, false);
+			settingsTabHits.add(new ThemeHit("settings", t[0], r));
+			x += w + 5;
+		}
+		ctx.fill(contentX + 10, y + 19, contentRight - 10, y + 20, pal.line);
+	}
+
+	private void drawThemePage(DrawContext ctx, int mouseX, int mouseY) {
+		themeHits.clear();
+		int sx = contentX + 12;
+		int sw = contentRight - 12 - sx;
+		int clipTop = bodyTop + 48;
+		themeClip = new Rect(contentX + 6, clipTop, contentRight - contentX - 8, footerY - 2 - clipTop);
+		int y = clipTop + 2 - (int) themeScroll;
+		ctx.enableScissor(themeClip.x, themeClip.y, themeClip.right(), themeClip.bottom());
+
+		ctx.drawText(textRenderer, "PRESET THEMES", sx, y, pal.muted, false);
+		y += 11;
+		int cols = 4, gap = 4;
+		int cw = (sw - gap * (cols - 1)) / cols;
+		for (int i = 0; i < ThemeManager.PRESET_IDS.length; i++) {
+			int col = i % cols, row = i / cols;
+			Rect r = new Rect(sx + col * (cw + gap), y + row * 20, cw, 18);
+			String id = ThemeManager.PRESET_IDS[i];
+			boolean active = id.equals(ThemeManager.currentId());
+			boolean hover = themeClip.contains(mouseX, mouseY) && r.contains(mouseX, mouseY);
+			ctx.fill(r.x, r.y, r.right(), r.bottom(), active ? pal.primary : (hover ? pal.hover : pal.line));
+			ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, active ? pal.primaryDim : pal.panel2);
+			String nm = ThemeManager.PRESET_NAMES[i];
+			ctx.drawText(textRenderer, nm, r.x + (cw - textRenderer.getWidth(nm)) / 2, r.y + 5,
+					active ? pal.white : (hover ? pal.text : pal.muted), false);
+			themeHits.add(new ThemeHit("preset", id, r));
+		}
+		y += 3 * 20 + 6;
+
+		ctx.drawText(textRenderer, "CUSTOM COLORS", sx, y, pal.muted, false);
+		y += 11;
+		int ggap = 6;
+		int cellW = (sw - ggap) / 2;
+		for (int i = 0; i <= ThemeManager.CUSTOM_KEYS.length; i++) {
+			int col = i % 2, row = i / 2;
+			Rect cell = new Rect(sx + col * (cellW + ggap), y + row * 20, cellW, 18);
+			if (i == ThemeManager.CUSTOM_KEYS.length) {
+				boolean on = ThemeManager.customGlass();
+				boolean hover = themeClip.contains(mouseX, mouseY) && cell.contains(mouseX, mouseY);
+				Rect r = new Rect(cell.x, cell.y + 1, cellW, 16);
+				ctx.fill(r.x, r.y, r.right(), r.bottom(), on ? pal.primary : (hover ? pal.hover : pal.line));
+				ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, on ? pal.primaryDim : pal.panel2);
+				ctx.drawText(textRenderer, "GLASS (CUSTOM): " + (on ? "ON" : "OFF"), r.x + 4, r.y + 4,
+						on ? pal.white : pal.muted, false);
+				themeHits.add(new ThemeHit("glass", "", r));
+				continue;
+			}
+			String key = ThemeManager.CUSTOM_KEYS[i];
+			ctx.drawText(textRenderer, ThemeManager.CUSTOM_LABELS[i], cell.x, cell.y + 5, pal.muted, false);
+			int bw = 70, bh = 16;
+			Rect box = new Rect(cell.right() - bw, cell.y + 1, bw, bh);
+			boolean editing = key.equals(editingThemeKey);
+			boolean hover = themeClip.contains(mouseX, mouseY) && box.contains(mouseX, mouseY);
+			int color = ThemeManager.customColor(key);
+			ctx.fill(box.x - 1, box.y - 1, box.right() + 1, box.bottom() + 1,
+					editing ? pal.accent : (hover ? pal.hover : pal.line));
+			ctx.fill(box.x, box.y, box.right(), box.bottom(), ThemeManager.mix(color, 0xFF000000, 0.25f));
+			boolean dark = (((color >> 16) & 255) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114) < 128000;
+			String shown = editing ? editingThemeText + "_" : ThemeManager.customHex(key);
+			ctx.drawText(textRenderer, shown, box.x + 4, box.y + 4, dark ? 0xFFF5F5F5 : 0xFF101010, false);
+			themeHits.add(new ThemeHit("color", key, box));
+		}
+		y += 5 * 20 + 2;
+
+		y = drawThemeSlider(ctx, "opacity", "OPACITY", ThemeManager.opacity(), 100, sx, y, sw, mouseX, mouseY, false);
+		y = drawThemeSlider(ctx, "blur", ThemeManager.isGlass() ? "BLUR" : "BLUR (GLASS ONLY)", ThemeManager.blur(), 10,
+				sx, y, sw, mouseX, mouseY, false);
+
+		Rect rb = new Rect(sx, y + 3, 116, 18);
+		boolean hover = themeClip.contains(mouseX, mouseY) && rb.contains(mouseX, mouseY);
+		ctx.fill(rb.x, rb.y, rb.right(), rb.bottom(), hover ? pal.accent : pal.line2);
+		ctx.fill(rb.x + 1, rb.y + 1, rb.right() - 1, rb.bottom() - 1, hover ? pal.primaryDim : pal.panel3);
+		String rl = "RESET TO DEFAULT";
+		ctx.drawText(textRenderer, rl, rb.x + (116 - textRenderer.getWidth(rl)) / 2, rb.y + 5, hover ? pal.white : pal.text, false);
+		themeHits.add(new ThemeHit("reset", "", rb));
+		String note = themeError != null ? themeError : "LIVE PREVIEW - AUTO-SAVED";
+		ctx.drawText(textRenderer, note, sx + 122, rb.y + 5, themeError != null ? pal.accent : pal.muted, false);
+		y += 29;
+		ctx.disableScissor();
+
+		int total = y - (clipTop + 2) + (int) themeScroll;
+		maxThemeScroll = Math.max(0, total - (themeClip.h - 2));
+		themeScroll = Math.max(0, Math.min(themeScroll, maxThemeScroll));
+	}
+
+	private int drawThemeSlider(DrawContext ctx, String id, String label, int value, int max, int sx, int y, int sw,
+			int mouseX, int mouseY, boolean disabled) {
+		String val = id.equals("opacity") ? value + "%" : String.valueOf(value);
+		ctx.drawText(textRenderer, label + "  " + val, sx, y + 4, pal.muted, false);
+		int bw = 110, bh = 16;
+		int bx = sx + sw - bw;
+		Rect bar = new Rect(bx, y, bw, bh);
+		boolean hover = themeClip.contains(mouseX, mouseY) && bar.contains(mouseX, mouseY);
+		ctx.fill(bx - 1, y - 1, bx + bw + 1, y + bh + 1, hover ? pal.accent : pal.line2);
+		ctx.fill(bx, y, bx + bw, y + bh, pal.panel2);
+		int fillW = (int) Math.round((bw - 8) * (value / (double) Math.max(1, max)));
+		if (fillW > 0) {
+			ctx.fill(bx + 3, y + 6, bx + 3 + fillW, y + 10, pal.primaryLo);
+			ctx.fill(bx + 3, y + 6, bx + 3 + fillW, y + 7, pal.primary);
+		}
+		int kx = bx + 3 + fillW - 2;
+		ctx.fill(kx, y + 3, kx + 4, y + 13, hover ? pal.accent : pal.primary);
+		themeHits.add(new ThemeHit(id, "", bar));
+		return y + 20;
+	}
+
+	private void handleThemeClick(double mx, double my) {
+		boolean inClip = themeClip.contains(mx, my);
+		for (ThemeHit h : themeHits) {
+			if (!inClip || !h.r.contains(mx, my)) continue;
+			switch (h.kind) {
+				case "preset" -> {
+					finishThemeEdit();
+					ThemeManager.applyPreset(h.arg);
+					themeError = null;
+				}
+				case "color" -> {
+					if (!h.arg.equals(editingThemeKey)) {
+						finishThemeEdit();
+						editingThemeKey = h.arg;
+						editingThemeText = ThemeManager.customHex(h.arg);
+						themeError = null;
+					}
+				}
+				case "glass" -> {
+					finishThemeEdit();
+					ThemeManager.setCustomGlass(!ThemeManager.customGlass());
+					themeError = null;
+				}
+				case "opacity", "blur" -> {
+					finishThemeEdit();
+					draggingThemeSlider = h.kind;
+					setThemeSliderFromMouse(h, mx);
+				}
+				case "reset" -> {
+					finishThemeEdit();
+					ThemeManager.resetToDefault();
+					themeError = null;
+				}
+				default -> {
+				}
+			}
+			return;
+		}
+		finishThemeEdit();
+	}
+
+	private void setThemeSliderFromMouse(ThemeHit h, double mx) {
+		double ratio = (mx - h.r.x) / Math.max(1, h.r.w);
+		ratio = Math.max(0, Math.min(1, ratio));
+		if (h.kind.equals("opacity")) ThemeManager.setOpacity((int) Math.round(ratio * 100));
+		else ThemeManager.setBlur((int) Math.round(ratio * 10));
+	}
+
+	private void finishThemeEdit() {
+		if (editingThemeKey == null) return;
+		if (!ThemeManager.setCustomHex(editingThemeKey, editingThemeText)) {
+			themeError = "BAD HEX - USE 6 OR 8 HEX DIGITS";
+		} else {
+			themeError = null;
+		}
+		editingThemeKey = null;
+		editingThemeText = "";
 	}
 
 	private void drawFooter(DrawContext ctx, int left, int right) {
-		ctx.fill(left, footerY, right, footerY + 2, LINE);
-		ctx.fill(left, footerY + 2, right, winY + winH - 3, PANEL2);
+		ctx.fill(left, footerY, right, footerY + 2, pal.line);
+		ctx.fill(left, footerY + 2, right, winY + winH - 3, pal.panel2);
 
 		boolean on = (System.currentTimeMillis() / 600) % 2 == 0;
-		ctx.fill(left + 9, footerY + 8, left + 13, footerY + 12, on ? PURPLE : PURPLE_DIM);
-		ctx.drawText(textRenderer, "READY", left + 18, footerY + 6, MUTED, false);
+		ctx.fill(left + 9, footerY + 8, left + 13, footerY + 12, on ? pal.primary : pal.primaryDim);
+		ctx.drawText(textRenderer, "READY", left + 18, footerY + 6, pal.muted, false);
 
+		if (editingThemeKey != null || hudEditKey != null) {
+			String hint = editingThemeKey != null ? "HEX // ENTER = APPLY  ESC = CANCEL" : "HUD COLOR HEX // ENTER = APPLY  EMPTY = AUTO";
+			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
+			return;
+		}
 		if (editingOption != null) {
 			String hint = "TEXT // ENTER = DONE  ESC = CANCEL";
-			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, PURPLE_HI, false);
+			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
 			return;
 		}
 
 		String keybind = "KEYBIND: " + keyName(ConfigManager.get().menuKey);
-		ctx.drawText(textRenderer, keybind, right - 10 - textRenderer.getWidth(keybind), footerY + 6, MUTED, false);
+		ctx.drawText(textRenderer, keybind, right - 10 - textRenderer.getWidth(keybind), footerY + 6, pal.muted, false);
 	}
 
 	private void drawBold(DrawContext ctx, String text, int x, int y, int color, boolean shadow) {
@@ -736,6 +1220,26 @@ public class ClickGuiScreen extends Screen {
 		if (mx < contentX || mx >= contentRight || my >= footerY) return true;
 
 		if (showingSettings) {
+			for (ThemeHit h : settingsTabHits) {
+				if (h.r.contains(mx, my)) {
+					if (!h.arg.equals(settingsPage)) {
+						finishThemeEdit();
+						finishHudEdit();
+						settingsPage = h.arg;
+						themeScroll = 0;
+						listening = false;
+					}
+					return true;
+				}
+			}
+			if (settingsPage.equals("theme")) {
+				handleThemeClick(mx, my);
+				return true;
+			}
+			if (settingsPage.equals("hud")) {
+				handleHudClick(mx, my);
+				return true;
+			}
 			if (rebindRect.contains(mx, my)) {
 				listening = !listening;
 			} else if (resetRect.contains(mx, my)) {
@@ -797,6 +1301,22 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+		if (draggingThemeSlider != null) {
+			for (ThemeHit h : themeHits) {
+				if (h.kind.equals(draggingThemeSlider)) {
+					setThemeSliderFromMouse(h, click.x());
+					return true;
+				}
+			}
+		}
+		if (draggingHudSlider != null) {
+			for (ThemeHit h : hudHits) {
+				if (h.kind.equals("hudslider") && h.arg.equals(draggingHudSlider)) {
+					setHudSliderFromMouse(h, click.x());
+					return true;
+				}
+			}
+		}
 		if (draggingOption != null) {
 			updateLayout();
 			for (SettingRect r : settingRects) {
@@ -820,6 +1340,14 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(Click click) {
+		if (draggingThemeSlider != null) {
+			draggingThemeSlider = null;
+			return true;
+		}
+		if (draggingHudSlider != null) {
+			draggingHudSlider = null;
+			return true;
+		}
 		if (draggingOption != null) {
 			draggingOption = null;
 			NyxClient.saveAll();
@@ -835,6 +1363,13 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		if (showingSettings && (settingsPage.equals("theme") || settingsPage.equals("hud"))) {
+			if (themeClip.contains(mouseX, mouseY)) {
+				themeScroll = Math.max(0, Math.min(maxThemeScroll, themeScroll - verticalAmount * 16));
+				return true;
+			}
+			return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+		}
 		if (!showingSettings && inList(mouseX, mouseY)) {
 			scroll = Math.max(0, Math.min(maxScroll, scroll - verticalAmount * 18));
 			return true;
@@ -852,6 +1387,18 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharInput input) {
+		if (hudEditKey != null) {
+			int cp = input.codepoint();
+			boolean ok = (cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'f') || (cp >= 'A' && cp <= 'F') || cp == '#';
+			if (ok && hudEditText.length() < 9) hudEditText += (char) cp;
+			return true;
+		}
+		if (editingThemeKey != null) {
+			int cp = input.codepoint();
+			boolean ok = (cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'f') || (cp >= 'A' && cp <= 'F') || cp == '#';
+			if (ok && editingThemeText.length() < 9) editingThemeText += (char) cp;
+			return true;
+		}
 		if (editingOption != null) {
 			int cp = input.codepoint();
 			boolean printable = cp >= 32 && cp != 127 && input.isValidChar();
@@ -874,6 +1421,40 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyInput input) {
+		if (hudEditKey != null) {
+			if (input.isEscape()) {
+				hudEditKey = null;
+				hudEditText = "";
+				return true;
+			}
+			int key = input.key();
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				finishHudEdit();
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (!hudEditText.isEmpty()) hudEditText = hudEditText.substring(0, hudEditText.length() - 1);
+				return true;
+			}
+			return true;
+		}
+		if (editingThemeKey != null) {
+			if (input.isEscape()) {
+				editingThemeKey = null;
+				editingThemeText = "";
+				return true;
+			}
+			int key = input.key();
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				finishThemeEdit();
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (!editingThemeText.isEmpty()) editingThemeText = editingThemeText.substring(0, editingThemeText.length() - 1);
+				return true;
+			}
+			return true;
+		}
 		if (editingOption != null) {
 			if (input.isEscape()) {
 				finishEditing();

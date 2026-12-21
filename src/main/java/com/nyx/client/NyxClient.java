@@ -3,6 +3,7 @@ package com.nyx.client;
 import com.nyx.client.config.ConfigManager;
 import com.nyx.client.config.NyxConfig;
 import com.nyx.client.gui.ClickGuiScreen;
+import com.nyx.client.hud.HudManager;
 import com.nyx.client.module.AutoClicker;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
@@ -12,6 +13,7 @@ import com.nyx.client.module.OptionType;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.InputUtil;
@@ -32,6 +34,7 @@ public class NyxClient implements ClientModInitializer {
 		loadModules();
 
 		ClientTickEvents.END_CLIENT_TICK.register(NyxClient::onEndTick);
+		HudRenderCallback.EVENT.register((ctx, tickCounter) -> HudManager.renderHud(ctx));
 	}
 
 	/** After a key is bound in the GUI, ignore that key until it is released. */

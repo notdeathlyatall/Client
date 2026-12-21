@@ -86,6 +86,27 @@ While two opposite keys are held, only the key pressed last moves you. Release i
 
 The other sections show "NO MODULES IN THIS SECTION".
 
+## Theme system
+
+Open **Settings** in the sidebar, then the **THEME** tab. Every change applies live and saves to `config/nyx.json`.
+
+- Presets: Default, Glass, Dark, Midnight, AMOLED, Light, Purple, Blue, Red, Green, Sunset, plus Custom.
+- Custom colors: primary, secondary, accent, background, panel, text, border, hover, selected. Click a color box and type a 6 or 8 digit HEX value. Empty HEX is not allowed; press Esc to cancel, Enter to apply.
+- Opacity slider (0-100%) and Blur slider (0-10). Blur is used by the Glass theme and the Custom glass switch.
+- **RESET TO DEFAULT** goes back to the original look.
+- Glass paints translucent panels over the game's menu blur. If Minecraft's *Menu Background Blurriness* video setting is 0, you get translucency without blur.
+- Default preset is pixel-identical to the old GUI.
+
+## HUD
+
+Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
+
+- **HUD ENABLED**, **GLOBAL SCALE**, **GLOBAL OPACITY**, **ELEMENT SPACING**.
+- Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color).
+- **HUD EDITOR** opens edit mode: drag any element, drag the map corner handle to resize, right click an element to reset its position, **G** toggles snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
+- FPS comes from Minecraft's own FPS counter. Ping comes from the server player list entry; singleplayer shows `--` and a missing connection shows `N/A`.
+- **Donut SMP region map**: NYX ships no map data and no invented position. Put your own map image at `config/nyx/donut_map.png` (use the Donut SMP map image you are allowed to use). Without that file the widget shows `NO MAP IMAGE`. The player marker is drawn only when the map is loaded and you set real world bounds in config text `hud.map.cal` as `minX,maxX,minZ,maxZ` for the image; nothing is drawn without that calibration.
+
 ## Controls
 
 - **Right Alt** (or your bound key): open / close the GUI

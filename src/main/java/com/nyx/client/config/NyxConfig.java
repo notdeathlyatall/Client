@@ -16,4 +16,18 @@ public class NyxConfig {
 	public Map<String, Double> sliders = new LinkedHashMap<>();
 	public Map<String, String> modes = new LinkedHashMap<>();
 	public Map<String, String> texts = new LinkedHashMap<>();
+
+	public ThemeConfig theme = new ThemeConfig();
+
+	/** HUD element positions in GUI-scaled screen pixels. */
+	public Map<String, Integer> hudPos = new LinkedHashMap<>();
+
+	/** Saved theme state: selected preset, custom HEX colors, opacity, blur. */
+	public static class ThemeConfig {
+		public String preset = "default";
+		public Map<String, String> customColors = new LinkedHashMap<>();
+		public int opacity = 100;
+		public int blur = 6;
+		public boolean glass = false;
+	}
 }
