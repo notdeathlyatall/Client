@@ -8,6 +8,8 @@ import org.lwjgl.glfw.GLFW;
 
 import com.nyx.client.NyxClient;
 import com.nyx.client.config.ConfigManager;
+import com.nyx.client.config.NyxConfig;
+import com.nyx.client.friends.FriendsManager;
 import com.nyx.client.module.Category;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
@@ -47,10 +49,23 @@ public class ClickGuiScreen extends Screen {
 	private Rect themeClip = new Rect(0, 0, 0, 0);
 	private final List<ThemeHit> themeHits = new ArrayList<>();
 	private final List<ThemeHit> settingsTabHits = new ArrayList<>();
-	private static final String[][] SETTINGS_TABS = { { "general", "GENERAL" }, { "theme", "THEME" }, { "hud", "HUD" } };
+	private static final String[][] SETTINGS_TABS = { { "general", "GENERAL" }, { "theme", "THEME" }, { "hud", "HUD" }, { "friends", "FRIENDS" } };
 	private final List<ThemeHit> hudHits = new ArrayList<>();
 	private final java.util.Set<String> openHudSections = new java.util.HashSet<>();
 	private String draggingHudSlider = null;
+	private Rect soundRect = new Rect(0, 0, 0, 0);
+	private Rect cfgNameRect = new Rect(0, 0, 0, 0);
+	private Rect cfgSaveRect = new Rect(0, 0, 0, 0);
+	private Rect cfgLoadRect = new Rect(0, 0, 0, 0);
+	private boolean editingConfigName = false;
+	private String cfgNameText = "";
+	private String profileMsg = "";
+	private boolean editingFriendAdd = false;
+	private String friendAddText = "";
+	private String friendsMsg = "";
+	private final List<ThemeHit> friendsHits = new ArrayList<>();
+	private Rect friendAddRect = new Rect(0, 0, 0, 0);
+
 	private String hudEditKey = null;
 	private String hudEditText = "";
 	private static final Map<String, String[][]> HUD_MODES = new LinkedHashMap<>();
@@ -134,6 +149,7 @@ public class ClickGuiScreen extends Screen {
 	public ClickGuiScreen() {
 		super(Text.literal("NYX Click GUI"));
 		for (Category c : Category.values()) tabs.add(new Tab(c, false, c.title));
+		tabs.add(new Tab(null, false, "FAVORITES"));
 		tabs.add(new Tab(null, true, "SETTINGS"));
 	}
 
@@ -238,10 +254,14 @@ public class ClickGuiScreen extends Screen {
 			int keyW = Math.min(150, Math.max(80, contentRight - 12 - sx - 20 - 62 - 10));
 			rebindRect = new Rect(sx + 8, sy + 54, keyW + 2, 24);
 			resetRect = new Rect(sx + 8 + keyW + 10, sy + 54, 62 + 2, 24);
+			soundRect = new Rect(0, 0, 0, 0);
+			cfgNameRect = new Rect(0, 0, 0, 0);
+			cfgSaveRect = new Rect(0, 0, 0, 0);
+			cfgLoadRect = new Rect(0, 0, 0, 0);
 			return;
 		}
 
-		List<Module> mods = Modules.byCategory(category);
+		List<Module> mods = category == null ? favoriteModules() : Modules.byCategory(category);
 		int pad = 10;
 		int innerX = contentX + pad;
 		int innerW = contentRight - 8 - pad - innerX;
@@ -288,6 +308,16 @@ public class ClickGuiScreen extends Screen {
 	/** True while the mouse is inside the visible scrolling list area. */
 	private boolean inList(double mx, double my) {
 		return mx >= contentX && mx < contentRight && my >= listTop && my < listBottom;
+	}
+
+	private static boolean isFavorite(Module m) {
+		return Boolean.TRUE.equals(ConfigManager.get().favorites.get(m.getId()));
+	}
+
+	private static List<Module> favoriteModules() {
+		List<Module> out = new ArrayList<>();
+		for (Module m : Modules.all()) if (isFavorite(m)) out.add(m);
+		return out;
 	}
 
 	/* ---------- render ---------- */
@@ -405,8 +435,8 @@ public class ClickGuiScreen extends Screen {
 
 	private void drawContent(DrawContext ctx, int mouseX, int mouseY) {
 		// Header
-		String title = showingSettings ? "SETTINGS" : category.title;
-		int count = Modules.byCategory(category).size();
+		String title = showingSettings ? "SETTINGS" : (category == null ? "FAVORITES" : category.title);
+		int count = category == null ? favoriteModules().size() : Modules.byCategory(category).size();
 		String sub = showingSettings ? "CLIENT CONFIG" : count + (count == 1 ? " MODULE" : " MODULES");
 		drawBold(ctx, title, contentX + 12, bodyTop + 9, pal.accent, true);
 		ctx.drawText(textRenderer, sub, contentRight - 12 - textRenderer.getWidth(sub), bodyTop + 10, pal.muted, false);
@@ -454,6 +484,7 @@ public class ClickGuiScreen extends Screen {
 		ctx.fill(c.x, c.y, c.x + c.w, c.y + c.h, on ? pal.primary : (hover ? pal.hover : pal.line));
 		ctx.fill(c.x + 2, c.y + 2, c.x + c.w - 2, c.y + c.h - 2, on ? pal.cardOnBg : pal.panel2);
 		if (on) ctx.fill(c.x + 2, c.y + 2, c.x + 4, c.y + c.h - 2, pal.primary);
+		if (isFavorite(m)) ctx.fill(c.x + c.w - 2 - 6, c.y + c.h - 2 - 4, c.x + c.w - 2 - 2, c.y + c.h - 2 - 2, pal.accent);
 
 		if (!m.getSettings().isEmpty()) {
 			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? pal.white : pal.text, true);
@@ -638,6 +669,10 @@ public class ClickGuiScreen extends Screen {
 			drawHudPage(ctx, mouseX, mouseY);
 			return;
 		}
+		if (settingsPage.equals("friends")) {
+			drawFriendsPage(ctx, mouseX, mouseY);
+			return;
+		}
 		int sx = contentX + 12;
 		int sy = bodyTop + 50;
 		int sw = Math.max(160, contentRight - 12 - sx);
@@ -688,8 +723,127 @@ public class ClickGuiScreen extends Screen {
 		ctx.drawText(textRenderer, resetLabel, rx + (rw - textRenderer.getWidth(resetLabel)) / 2, by + 7,
 				resetHover ? pal.black : pal.muted, !resetHover);
 
-		ctx.drawText(textRenderer, "TIP // ESC also closes this menu. Click the dark area to close it.",
-				sx, sy + sh + 10, pal.muted, false);
+		int rowY = sy + sh + 8;
+		ctx.drawText(textRenderer, "UI SOUNDS", sx, rowY + 4, pal.muted, false);
+		boolean sndOn = UiSound.enabled();
+		Rect snd = new Rect(sx + sw - 42, rowY, 42, 16);
+		boolean sndHover = snd.contains(mouseX, mouseY);
+		ctx.fill(snd.x, snd.y, snd.right(), snd.bottom(), sndOn ? pal.primary : (sndHover ? pal.hover : pal.line));
+		ctx.fill(snd.x + 1, snd.y + 1, snd.right() - 1, snd.bottom() - 1, sndOn ? pal.primaryDim : pal.panel2);
+		String sndT = sndOn ? "ON" : "OFF";
+		ctx.drawText(textRenderer, sndT, snd.x + (42 - textRenderer.getWidth(sndT)) / 2, snd.y + 4, sndOn ? pal.white : pal.muted, false);
+		soundRect = snd;
+		rowY += 22;
+		ctx.drawText(textRenderer, "CONFIG PROFILE", sx, rowY + 4, pal.muted, false);
+		int fx = sx + 100, fw = 92;
+		cfgNameRect = new Rect(fx, rowY, fw, 16);
+		boolean nameHover = cfgNameRect.contains(mouseX, mouseY);
+		ctx.fill(cfgNameRect.x - 1, cfgNameRect.y - 1, cfgNameRect.right() + 1, cfgNameRect.bottom() + 1,
+				editingConfigName ? pal.accent : (nameHover ? pal.hover : pal.line));
+		ctx.fill(cfgNameRect.x, cfgNameRect.y, cfgNameRect.right(), cfgNameRect.bottom(), pal.chipBg);
+		String shownName = editingConfigName ? cfgNameText + "_" : (cfgNameText.isEmpty() ? "CLICK TO NAME" : cfgNameText);
+		ctx.drawText(textRenderer, shownName, cfgNameRect.x + 3, cfgNameRect.y + 4,
+				(cfgNameText.isEmpty() && !editingConfigName) ? pal.primaryDim : pal.text, false);
+		cfgSaveRect = new Rect(fx + fw + 6, rowY, 44, 16);
+		cfgLoadRect = new Rect(fx + fw + 54, rowY, 44, 16);
+		drawSmallButton(ctx, cfgSaveRect, "SAVE", mouseX, mouseY);
+		drawSmallButton(ctx, cfgLoadRect, "LOAD", mouseX, mouseY);
+		rowY += 21;
+		ctx.drawText(textRenderer, profileMsg.isEmpty() ? "PROFILES: config/nyx/configs/<name>.json" : profileMsg, sx, rowY + 2,
+				profileMsg.isEmpty() ? pal.primaryDim | 0xFF000000 : pal.accent, false);
+	}
+
+	private void drawSmallButton(DrawContext ctx, Rect r, String label, int mouseX, int mouseY) {
+		boolean hover = r.contains(mouseX, mouseY);
+		ctx.fill(r.x, r.y, r.right(), r.bottom(), hover ? pal.accent : pal.line2);
+		ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, hover ? pal.primaryDim : pal.panel3);
+		ctx.drawText(textRenderer, label, r.x + (r.w - textRenderer.getWidth(label)) / 2, r.y + 4, hover ? pal.white : pal.text, false);
+	}
+
+	private void drawFriendsPage(DrawContext ctx, int mouseX, int mouseY) {
+		friendsHits.clear();
+		int sx = contentX + 12;
+		int sw = contentRight - 12 - sx;
+		int clipTop = bodyTop + 48;
+		themeClip = new Rect(contentX + 6, clipTop, contentRight - contentX - 8, footerY - 2 - clipTop);
+		int y = clipTop + 2 - (int) themeScroll;
+		ctx.enableScissor(themeClip.x, themeClip.y, themeClip.right(), themeClip.bottom());
+		ctx.drawText(textRenderer, "ADD FRIEND (EXACT PLAYER NAME)", sx + 2, y + 4, pal.muted, false);
+		int ax = sx + sw - 152;
+		friendAddRect = new Rect(ax, y, 104, 16);
+		boolean addHover = themeClip.contains(mouseX, mouseY) && friendAddRect.contains(mouseX, mouseY);
+		ctx.fill(friendAddRect.x - 1, friendAddRect.y - 1, friendAddRect.right() + 1, friendAddRect.bottom() + 1,
+				editingFriendAdd ? pal.accent : (addHover ? pal.hover : pal.line));
+		ctx.fill(friendAddRect.x, friendAddRect.y, friendAddRect.right(), friendAddRect.bottom(), pal.chipBg);
+		String shown = editingFriendAdd ? friendAddText + "_" : (friendAddText.isEmpty() ? "PLAYER NAME" : friendAddText);
+		ctx.drawText(textRenderer, shown, friendAddRect.x + 3, friendAddRect.y + 4,
+				(friendAddText.isEmpty() && !editingFriendAdd) ? pal.primaryDim : pal.text, false);
+		Rect addBtn = new Rect(ax + 110, y, 42, 16);
+		drawSmallButton(ctx, addBtn, "ADD", mouseX, mouseY);
+		friendsHits.add(new ThemeHit("fadd", "", addBtn));
+		y += 24;
+		ctx.drawText(textRenderer, "FRIENDS", sx + 2, y, pal.muted, false);
+		y += 12;
+		List<String> friends = FriendsManager.list();
+		if (friends.isEmpty()) {
+			ctx.drawText(textRenderer, "NO FRIENDS YET. FRIENDS ARE IGNORED BY BLOCKHIT PREDICT.", sx + 2, y + 2,
+					pal.primaryDim | 0xFF000000, false);
+			y += 16;
+		}
+		for (String f : friends) {
+			Rect row = new Rect(sx, y, sw, 16);
+			ctx.fill(row.x, row.y, row.right(), row.bottom(), pal.panel2);
+			ctx.fill(row.x, row.y, row.x + 2, row.bottom(), pal.primary);
+			ctx.drawText(textRenderer, fitText(f.toUpperCase(Locale.ROOT), sw - 30), row.x + 7, row.y + 4, pal.text, false);
+			Rect xr = new Rect(row.right() - 18, row.y, 16, 16);
+			boolean hover = themeClip.contains(mouseX, mouseY) && xr.contains(mouseX, mouseY);
+			ctx.fill(xr.x, xr.y, xr.right(), xr.bottom(), hover ? pal.accent : pal.line2);
+			ctx.drawText(textRenderer, "X", xr.x + 5, xr.y + 4, hover ? pal.black : pal.text, false);
+			friendsHits.add(new ThemeHit("fremove", f, xr));
+			y += 19;
+		}
+		y += 4;
+		ctx.drawText(textRenderer, friendsMsg.isEmpty() ? "FRIENDS ARE SAVED IN config/nyx.json" : friendsMsg, sx + 2, y + 2,
+				friendsMsg.isEmpty() ? pal.primaryDim | 0xFF000000 : pal.accent, false);
+		y += 16;
+		ctx.disableScissor();
+		int total = y - (clipTop + 2) + (int) themeScroll;
+		maxThemeScroll = Math.max(0, total - (themeClip.h - 2));
+		themeScroll = Math.max(0, Math.min(themeScroll, maxThemeScroll));
+	}
+
+	private void handleFriendsClick(double mx, double my) {
+		boolean inClip = themeClip.contains(mx, my);
+		for (ThemeHit h : friendsHits) {
+			if (!inClip || !h.r.contains(mx, my)) continue;
+			if (h.kind.equals("fremove")) {
+				FriendsManager.remove(h.arg);
+				friendsMsg = "REMOVED: " + h.arg.toUpperCase(Locale.ROOT);
+				UiSound.click();
+				return;
+			}
+			if (h.kind.equals("fadd")) {
+				applyFriendAdd();
+				return;
+			}
+		}
+		if (inClip && friendAddRect.contains(mx, my)) {
+			editingFriendAdd = true;
+			return;
+		}
+		if (editingFriendAdd) applyFriendAdd();
+	}
+
+	private void applyFriendAdd() {
+		String n = friendAddText.trim();
+		if (FriendsManager.add(n)) {
+			friendsMsg = "ADDED: " + n.toUpperCase(Locale.ROOT);
+			friendAddText = "";
+			UiSound.click();
+		} else {
+			friendsMsg = "ENTER A VALID PLAYER NAME";
+		}
+		editingFriendAdd = false;
 	}
 
 	/* ---------- HUD settings page ---------- */
@@ -868,7 +1022,9 @@ public class ClickGuiScreen extends Screen {
 				}
 				case "hudtoggle" -> {
 					finishHudEdit();
-					HudManager.setBool(h.arg, !HudManager.bool(h.arg));
+					boolean nv = !HudManager.bool(h.arg);
+					HudManager.setBool(h.arg, nv);
+					UiSound.toggle(nv);
 				}
 				case "hudcycle" -> {
 					finishHudEdit();
@@ -877,6 +1033,7 @@ public class ClickGuiScreen extends Screen {
 					int idx = 0;
 					for (int i = 0; i < modes.length; i++) if (modes[i][0].equals(cur)) idx = i;
 					HudManager.setMode(h.arg, modes[(idx + 1) % modes.length][0]);
+					UiSound.click();
 				}
 				case "hudslider" -> {
 					finishHudEdit();
@@ -1069,6 +1226,7 @@ public class ClickGuiScreen extends Screen {
 				case "preset" -> {
 					finishThemeEdit();
 					ThemeManager.applyPreset(h.arg);
+					UiSound.click();
 					themeError = null;
 				}
 				case "color" -> {
@@ -1092,6 +1250,7 @@ public class ClickGuiScreen extends Screen {
 				case "reset" -> {
 					finishThemeEdit();
 					ThemeManager.resetToDefault();
+					UiSound.click();
 					themeError = null;
 				}
 				default -> {
@@ -1153,6 +1312,22 @@ public class ClickGuiScreen extends Screen {
 	public boolean mouseClicked(Click click, boolean doubled) {
 		updateLayout();
 
+		// Middle click on a module card toggles its favorite mark.
+		if (click.button() == 2) {
+			if (inList(click.x(), click.y())) {
+				for (Card c : cards) {
+					if (c.contains(click.x(), click.y())) {
+						NyxConfig cfg = ConfigManager.get();
+						if (isFavorite(c.module)) cfg.favorites.remove(c.module.getId());
+						else cfg.favorites.put(c.module.getId(), Boolean.TRUE);
+						ConfigManager.save();
+						UiSound.favorite();
+						return true;
+					}
+				}
+			}
+			return true;
+		}
 		// Right click on a module card opens or closes its settings.
 		if (click.button() == 1) {
 			double rx = click.x();
@@ -1205,6 +1380,7 @@ public class ClickGuiScreen extends Screen {
 				Tab tab = tabs.get(i);
 				listening = false;
 				dragging = null;
+				UiSound.click();
 				if (tab.settings) {
 					showingSettings = true;
 				} else {
@@ -1225,6 +1401,9 @@ public class ClickGuiScreen extends Screen {
 					if (!h.arg.equals(settingsPage)) {
 						finishThemeEdit();
 						finishHudEdit();
+						editingConfigName = false;
+						editingFriendAdd = false;
+						UiSound.click();
 						settingsPage = h.arg;
 						themeScroll = 0;
 						listening = false;
@@ -1240,6 +1419,40 @@ public class ClickGuiScreen extends Screen {
 				handleHudClick(mx, my);
 				return true;
 			}
+			if (settingsPage.equals("friends")) {
+				handleFriendsClick(mx, my);
+				return true;
+			}
+			if (soundRect.contains(mx, my)) {
+				editingConfigName = false;
+				boolean on = !UiSound.enabled();
+				ConfigManager.get().toggles.put("ui.sounds", on);
+				ConfigManager.save();
+				if (on) UiSound.toggle(true);
+				return true;
+			}
+			if (cfgNameRect.contains(mx, my)) {
+				editingConfigName = true;
+				listening = false;
+				return true;
+			}
+			if (cfgSaveRect.contains(mx, my) || cfgLoadRect.contains(mx, my)) {
+				editingConfigName = false;
+				if (cfgSaveRect.contains(mx, my)) {
+					boolean ok = ConfigManager.saveProfile(cfgNameText);
+					profileMsg = ok ? "CONFIG SAVED: " + ConfigManager.sanitizeProfileName(cfgNameText) : "ENTER A CONFIG NAME";
+					if (ok) UiSound.click();
+				} else {
+					boolean ok = ConfigManager.loadProfile(cfgNameText);
+					profileMsg = ok ? "CONFIG LOADED: " + ConfigManager.sanitizeProfileName(cfgNameText) : "CONFIG NOT FOUND";
+					if (ok) {
+						NyxClient.loadModules();
+						UiSound.click();
+					}
+				}
+				return true;
+			}
+			editingConfigName = false;
 			if (rebindRect.contains(mx, my)) {
 				listening = !listening;
 			} else if (resetRect.contains(mx, my)) {
@@ -1259,10 +1472,12 @@ public class ClickGuiScreen extends Screen {
 				switch (o.getType()) {
 					case TOGGLE -> {
 						o.toggle();
+						UiSound.toggle(o.isEnabled());
 						NyxClient.saveAll();
 					}
 					case MODE -> {
 						o.cycleMode();
+						UiSound.click();
 						NyxClient.saveAll();
 					}
 					case SLIDER -> {
@@ -1282,10 +1497,12 @@ public class ClickGuiScreen extends Screen {
 				switch (m.getType()) {
 					case TOGGLE -> {
 						m.toggle();
+						UiSound.toggle(m.isEnabled());
 						NyxClient.saveAll();
 					}
 					case MODE -> {
 						m.cycleMode();
+						UiSound.click();
 						NyxClient.saveAll();
 					}
 					case SLIDER -> {
@@ -1387,6 +1604,16 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharInput input) {
+		if (editingConfigName || editingFriendAdd) {
+			int cp = input.codepoint();
+			boolean letter = (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= '0' && cp <= '9');
+			boolean extra = cp == '_' || (editingConfigName && cp == '-');
+			if (letter || extra) {
+				if (editingConfigName && cfgNameText.length() < 20) cfgNameText += (char) cp;
+				if (editingFriendAdd && friendAddText.length() < 16) friendAddText += (char) cp;
+			}
+			return true;
+		}
 		if (hudEditKey != null) {
 			int cp = input.codepoint();
 			boolean ok = (cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'f') || (cp >= 'A' && cp <= 'F') || cp == '#';
@@ -1421,6 +1648,25 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyInput input) {
+		if (editingConfigName || editingFriendAdd) {
+			if (input.isEscape()) {
+				editingConfigName = false;
+				editingFriendAdd = false;
+				return true;
+			}
+			int key = input.key();
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				if (editingFriendAdd) applyFriendAdd();
+				else editingConfigName = false;
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (editingConfigName && !cfgNameText.isEmpty()) cfgNameText = cfgNameText.substring(0, cfgNameText.length() - 1);
+				if (editingFriendAdd && !friendAddText.isEmpty()) friendAddText = friendAddText.substring(0, friendAddText.length() - 1);
+				return true;
+			}
+			return true;
+		}
 		if (hudEditKey != null) {
 			if (input.isEscape()) {
 				hudEditKey = null;

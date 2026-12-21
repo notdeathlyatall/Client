@@ -12,7 +12,8 @@ public enum Category {
 	INVENTORY("INVENTORY"),
 	NETWORK("NETWORK"),
 	MINIGAMES("MINIGAMES"),
-	OTHER("OTHER");
+	OTHER("OTHER"),
+	DONUTSMP("DONUT SMP");
 
 	public final String title;
 

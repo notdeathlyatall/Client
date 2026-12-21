@@ -86,6 +86,36 @@ While two opposite keys are held, only the key pressed last moves you. Release i
 
 The other sections show "NO MODULES IN THIS SECTION".
 
+### Combat — BlockHit
+
+Automatically raises a sword block for a short moment. Works with real clicks and with AutoClicker clicks.
+
+| Option | type | default | Meaning |
+| --- | --- | --- | --- |
+| Mode | mode | MANUAL | MANUAL: each attack has a chance to block hit. PREDICT: blocks before a nearby target's swing lands. AUTO: legacy mode, blocks on every attack. |
+| Chance | slider | 100 % | MANUAL: chance that an attack triggers a block hit. |
+| Distance | slider | 4.5 m | Maximum distance to the target. |
+| Max Hurt Time | slider | 10 t | PREDICT: how early to block before the next hit. Your ping (in ticks) is added. |
+| Max Hold Time | slider | 5 t | Maximum duration of each block. |
+| Require Attack Down | toggle | off | Only activates while the attack key is held. |
+| Recently Damaged | toggle | off | Only blocks within 3 seconds after you take damage. |
+| Lag | toggle | off | AUTO: keeps the block up longer after blocking. This extends block time; it is not network lag. |
+| Delay | slider | 250 ms | AUTO: how long the extra block hold lasts. |
+| Angle | slider | 90 deg | PREDICT: maximum angle to the target. |
+| Require Mouse Down | toggle | off | Only activates while right click is held. |
+| Ignore Manual Block | toggle | off | Cancels your own right-click use while holding a sword, so holding right click activates BlockHit. |
+
+The block is a normal right-button press and release given to the vanilla mouse handler, so the game sends regular use-item packets.
+
+### Other GUI additions
+
+- **DONUT SMP** sidebar section.
+- **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
+- **UI SOUNDS** toggle in Settings > GENERAL (on by default): button click sounds for tabs, toggles, mode switches and favorites.
+- **Config profiles** in Settings > GENERAL: type a name, then SAVE or LOAD. Files live in `config/nyx/configs/<name>.json`.
+- **FRIENDS** settings tab: add or remove player names. Friends are ignored by BlockHit Predict. Names are saved in `config/nyx.json`.
+- Scroll wheel works on the module list and on the THEME, HUD and FRIENDS pages.
+
 ## Theme system
 
 Open **Settings** in the sidebar, then the **THEME** tab. Every change applies live and saves to `config/nyx.json`.

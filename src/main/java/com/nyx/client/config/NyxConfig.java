@@ -22,6 +22,9 @@ public class NyxConfig {
 	/** HUD element positions in GUI-scaled screen pixels. */
 	public Map<String, Integer> hudPos = new LinkedHashMap<>();
 
+	/** Favorite modules (module id -> true). */
+	public Map<String, Boolean> favorites = new LinkedHashMap<>();
+
 	/** Saved theme state: selected preset, custom HEX colors, opacity, blur. */
 	public static class ThemeConfig {
 		public String preset = "default";

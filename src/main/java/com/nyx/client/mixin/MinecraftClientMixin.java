@@ -2,6 +2,7 @@ package com.nyx.client.mixin;
 
 import com.nyx.client.module.AimAssist;
 import com.nyx.client.module.AutoClicker;
+import com.nyx.client.module.BlockHit;
 import com.nyx.client.module.SnapTap;
 
 import net.minecraft.client.MinecraftClient;
@@ -25,7 +26,22 @@ public abstract class MinecraftClientMixin {
 		MinecraftClient client = MinecraftClient.getInstance();
 		AimAssist.onFrame(client);
 		AutoClicker.onFrame(client);
+		BlockHit.onFrame(client);
 		SnapTap.onFrame(client);
+	}
+
+	@Inject(method = "doAttack()Z", at = @At("RETURN"))
+	private void nyx$afterAttack(CallbackInfoReturnable<Boolean> cir) {
+		if (cir.getReturnValueZ()) {
+			BlockHit.onAttack(MinecraftClient.getInstance());
+		}
+	}
+
+	@Inject(method = "doItemUse()V", at = @At("HEAD"), cancellable = true)
+	private void nyx$beforeItemUse(CallbackInfo ci) {
+		if (BlockHit.cancelManualUse()) {
+			ci.cancel();
+		}
 	}
 
 	@Inject(method = "doAttack()Z", at = @At("HEAD"))

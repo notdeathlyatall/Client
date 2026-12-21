@@ -49,6 +49,7 @@ public final class ConfigManager {
 				if (loaded.modes == null) loaded.modes = new java.util.LinkedHashMap<>();
 				if (loaded.texts == null) loaded.texts = new java.util.LinkedHashMap<>();
 				if (loaded.hudPos == null) loaded.hudPos = new java.util.LinkedHashMap<>();
+				if (loaded.favorites == null) loaded.favorites = new java.util.LinkedHashMap<>();
 				if (loaded.menuKey < 0) loaded.menuKey = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT;
 				if (loaded.theme == null) loaded.theme = new NyxConfig.ThemeConfig();
 				if (loaded.theme.customColors == null) loaded.theme.customColors = new java.util.LinkedHashMap<>();
@@ -62,6 +63,60 @@ public final class ConfigManager {
 			config = new NyxConfig();
 		}
 		ThemeManager.load();
+	}
+
+	/* ---------- named config profiles (config/nyx/configs/<name>.json) ---------- */
+
+	private static Path profilesDir() {
+		return FabricLoader.getInstance().getConfigDir().resolve("nyx").resolve("configs");
+	}
+
+	public static String sanitizeProfileName(String name) {
+		if (name == null) return "";
+		String s = name.trim().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_-]", "");
+		return s.length() > 20 ? s.substring(0, 20) : s;
+	}
+
+	public static boolean saveProfile(String name) {
+		String n = sanitizeProfileName(name);
+		if (n.isEmpty()) return false;
+		try {
+			Path dir = profilesDir();
+			Files.createDirectories(dir);
+			Files.writeString(dir.resolve(n + ".json"), GSON.toJson(config), StandardCharsets.UTF_8);
+			return true;
+		} catch (IOException e) {
+			System.err.println("[nyx] Could not save config profile: " + e.getMessage());
+			return false;
+		}
+	}
+
+	public static boolean loadProfile(String name) {
+		String n = sanitizeProfileName(name);
+		if (n.isEmpty()) return false;
+		Path f = profilesDir().resolve(n + ".json");
+		if (!Files.exists(f)) return false;
+		try {
+			String json = Files.readString(f, StandardCharsets.UTF_8);
+			NyxConfig loaded = GSON.fromJson(json, NyxConfig.class);
+			if (loaded == null) return false;
+			if (loaded.toggles == null) loaded.toggles = new java.util.LinkedHashMap<>();
+			if (loaded.sliders == null) loaded.sliders = new java.util.LinkedHashMap<>();
+			if (loaded.modes == null) loaded.modes = new java.util.LinkedHashMap<>();
+			if (loaded.texts == null) loaded.texts = new java.util.LinkedHashMap<>();
+			if (loaded.hudPos == null) loaded.hudPos = new java.util.LinkedHashMap<>();
+			if (loaded.favorites == null) loaded.favorites = new java.util.LinkedHashMap<>();
+			if (loaded.theme == null) loaded.theme = new NyxConfig.ThemeConfig();
+			if (loaded.theme.customColors == null) loaded.theme.customColors = new java.util.LinkedHashMap<>();
+			if (loaded.theme.preset == null) loaded.theme.preset = "default";
+			if (loaded.menuKey < 0) loaded.menuKey = org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT;
+			config = loaded;
+			ThemeManager.load();
+			save();
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
 	}
 
 	public static void save() {

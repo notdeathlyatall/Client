@@ -11,6 +11,7 @@ public final class Modules {
 	public static final String AIM_ASSIST = "aim_assist";
 	public static final String AUTO_CLICKER = "auto_clicker";
 	public static final String SNAP_TAP = "snap_tap";
+	public static final String BLOCK_HIT = "block_hit";
 
 	private static final List<Module> ALL = new ArrayList<>();
 
@@ -54,6 +55,22 @@ public final class Modules {
 				.option(Option.text("break_blocks_whitelist", "Break Blocks Whitelist", "Items that keep clicking while breaking blocks. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>."))
 				.option(Option.toggle("limit_items", "Limit to Items", "Only clicks while you hold the listed items. Empty list = any item in hand."))
 				.option(Option.text("limit_items_list", "Limit Items List", "Items AutoClicker clicks with. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>.")));
+
+
+		// COMBAT
+		ALL.add(Module.toggle(BLOCK_HIT, "BlockHit", "Blocks automatically with a sword. Works with manual clicks and AutoClicker.", Category.COMBAT)
+				.option(Option.mode("mode", "Mode", "MANUAL: each attack has a chance to block hit. PREDICT: blocks before a nearby target's swing lands. AUTO: legacy mode, blocks on every attack.", "MANUAL", "PREDICT", "AUTO"))
+				.option(Option.slider("chance", "Chance", "MANUAL: chance that an attack triggers a block hit.", 0, 100, 5, 100, "%"))
+				.option(Option.slider("distance", "Distance", "Maximum distance to the target.", 1.0, 8.0, 0.5, 4.5, "m"))
+				.option(Option.slider("max_hurt_time", "Max Hurt Time", "PREDICT: how early to block before the next hit, in ticks. Your ping is added.", 0, 20, 1, 10, "t"))
+				.option(Option.slider("max_hold_time", "Max Hold Time", "Maximum duration of each block, in ticks.", 1, 20, 1, 5, "t"))
+				.option(Option.toggle("require_attack_down", "Require Attack Down", "Only activates while the attack key is held."))
+				.option(Option.toggle("recently_damaged", "Recently Damaged", "Only blocks shortly after you have taken damage."))
+				.option(Option.toggle("lag", "Lag", "AUTO: keeps the block up longer after blocking, to maximize server side block time."))
+				.option(Option.slider("delay", "Delay", "AUTO: how long the extra block hold lasts after blocking.", 0, 1000, 50, 250, "ms"))
+				.option(Option.slider("angle", "Angle", "PREDICT: maximum angle to the target, in degrees.", 5, 180, 5, 90, " deg"))
+				.option(Option.toggle("require_mouse_down", "Require Mouse Down", "Only activates while right click is held."))
+				.option(Option.toggle("ignore_manual_block", "Ignore Manual Block", "Prevents your own right click from blocking, so you can hold right click to activate BlockHit.")));
 
 		// MOVEMENT
 		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)
