@@ -27,6 +27,11 @@ public class Option {
 	private String mode;
 	private String text;
 
+	// Settings grouping and conditional visibility inside a module card
+	private String group = "";
+	private String showOptionId = null;
+	private String[] showModes = null;
+
 	private Option(String id, String name, String description, OptionType type,
 			double min, double max, double step, double defaultValue, String unit,
 			String[] choices, boolean defaultEnabled, String defaultText) {
@@ -75,6 +80,42 @@ public class Option {
 			double min, double max, double defaultValue) {
 		return new Option(id, name, description, OptionType.NUMBER, min, max, 1, defaultValue, "",
 				null, false, String.valueOf((long) defaultValue));
+	}
+
+	/** Puts this option under a group title inside the module card. */
+	public Option group(String group) {
+		this.group = group == null ? "" : group;
+		return this;
+	}
+
+	/** Shows this option only while another option in the same module has one of these values. Use "ON"/"OFF" for toggles. */
+	public Option showWhen(String optionId, String... values) {
+		this.showOptionId = optionId;
+		this.showModes = values;
+		return this;
+	}
+
+	public String getGroup() {
+		return group == null ? "" : group;
+	}
+
+	/** True when this option must be shown for the module's current state. */
+	public boolean isVisible(Module module) {
+		if (showOptionId == null || showModes == null || module == null) return true;
+		Option dep = module.getOption(showOptionId);
+		if (dep == null) return false;
+		if (dep.getType() == OptionType.TOGGLE) {
+			boolean on = dep.isEnabled();
+			for (String v : showModes) {
+				if (("ON".equals(v) && on) || ("OFF".equals(v) && !on)) return true;
+			}
+			return false;
+		}
+		String cur = dep.getType() == OptionType.MODE ? dep.getMode() : dep.getText();
+		for (String v : showModes) {
+			if (v.equals(cur)) return true;
+		}
+		return false;
 	}
 
 	public String getId() {

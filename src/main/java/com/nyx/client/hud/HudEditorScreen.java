@@ -22,6 +22,7 @@ public class HudEditorScreen extends Screen {
 	private boolean resizing = false;
 	private double grabDX = 0, grabDY = 0;
 	private int guideX = -1, guideY = -1;
+	private final java.util.List<int[]> headerHits = new java.util.ArrayList<>();
 
 	public HudEditorScreen() {
 		super(Text.literal("NYX HUD Editor"));
@@ -90,12 +91,23 @@ public class HudEditorScreen extends Screen {
 		if (guideY >= 0) ctx.fill(0, guideY, width, guideY + 1, pal.accent);
 
 		// Header bar
+		headerHits.clear();
 		ctx.fill(0, 0, width, 20, 0xE80D0616);
 		ctx.fill(0, 20, width, 21, pal.line2);
 		ctx.drawText(textRenderer, "HUD EDITOR  //  DRAG TO MOVE  -  CORNER HANDLE RESIZES MAP  -  RIGHT CLICK RESETS ELEMENT",
 				8, 6, pal.accent, false);
-		String s = "SNAP: " + (snap ? "ON (G)" : "OFF (G)") + "   R: RESET ALL   ESC: DONE";
-		ctx.drawText(textRenderer, s, width - 8 - textRenderer.getWidth(s), 6, pal.muted, false);
+		String hint = "R: RESET ALL   ESC: DONE";
+		int hx = width - 8 - textRenderer.getWidth(hint);
+		ctx.drawText(textRenderer, hint, hx, 6, pal.muted, false);
+		String gridLabel = "GRID SNAP: " + (snap ? "ON" : "OFF") + " (G)";
+		int gw = textRenderer.getWidth(gridLabel) + 10;
+		int gx = hx - 8 - gw;
+		java.util.List<int[]> hits = new java.util.ArrayList<>();
+		boolean hoverGrid = mouseX >= gx && mouseX < gx + gw && mouseY >= 2 && mouseY < 18;
+		ctx.fill(gx, 2, gx + gw, 18, hoverGrid ? pal.accent : pal.line2);
+		ctx.fill(gx + 1, 3, gx + gw - 1, 17, snap ? pal.primaryDim : pal.panel2);
+		ctx.drawText(textRenderer, gridLabel, gx + 5, 6, hoverGrid ? pal.white : pal.text, false);
+		headerHits.add(new int[] { gx, 2, gw, 16 });
 	}
 
 	// Center snap target: the editor clamps positions against the screen center alignment.
@@ -107,6 +119,12 @@ public class HudEditorScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		double mx = click.x(), my = click.y();
+		for (int[] h : headerHits) {
+			if (mx >= h[0] && mx < h[0] + h[2] && my >= h[1] && my < h[1] + h[3]) {
+				HudManager.setBool("hud.editor.snap", !HudManager.bool("hud.editor.snap", true));
+				return true;
+			}
+		}
 		int idx = topElementAt(mx, my);
 		if (idx < 0) return true;
 		String el = HudManager.ELEMENTS[idx];

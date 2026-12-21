@@ -197,13 +197,33 @@ public class ClickGuiScreen extends Screen {
 		};
 	}
 
+	private static List<Option> visibleOptions(Module m) {
+		List<Option> out = new ArrayList<>();
+		for (Option o : m.getSettings()) {
+			if (o.isVisible(m)) out.add(o);
+		}
+		return out;
+	}
+
+	/** Height of the visible options plus one header row for each new group. */
+	private static int optionsHeight(Module m) {
+		int h = 0;
+		String lastGroup = "";
+		for (Option o : m.getSettings()) {
+			if (!o.isVisible(m)) continue;
+			String g = o.getGroup();
+			if (!g.isEmpty() && !g.equals(lastGroup)) h += 13;
+			lastGroup = g;
+			h += optionHeight(o);
+		}
+		return h;
+	}
+
 	private int cardHeight(Module m) {
 		if (!m.getSettings().isEmpty()) {
 			int h = 28;
 			if (m == expandedModule) {
-				h += 4;
-				for (Option o : m.getSettings()) h += optionHeight(o);
-				h += 4;
+				h += 4 + optionsHeight(m) + 4;
 			}
 			return h;
 		}
@@ -304,7 +324,12 @@ public class ClickGuiScreen extends Screen {
 					int ox = x + 6;
 					int ow = cardW - 12;
 					int oy = y + 32;
+					String lastGroup = "";
 					for (Option o : m.getSettings()) {
+						if (!o.isVisible(m)) continue;
+						String g = o.getGroup();
+						if (!g.isEmpty() && !g.equals(lastGroup)) oy += 13;
+						lastGroup = g;
 						int oh = optionHeight(o);
 						settingRects.add(new SettingRect(m, o, ox, oy, ow, oh));
 						oy += oh;
@@ -506,8 +531,15 @@ public class ClickGuiScreen extends Screen {
 			drawToggleSwitch(ctx, c, on);
 			ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 17, pal.muted, false);
 			if (m == expandedModule) {
+				String lastGroup = "";
 				for (SettingRect r : settingRects) {
-					if (r.module == m) drawOption(ctx, r, mouseX, mouseY);
+					if (r.module != m) continue;
+					String g = r.option.getGroup();
+					if (!g.isEmpty() && !g.equals(lastGroup)) {
+						ctx.drawText(textRenderer, g, r.x + 2, r.y - 12, pal.accent, false);
+					}
+					lastGroup = g;
+					drawOption(ctx, r, mouseX, mouseY);
 				}
 			}
 			return;
@@ -941,6 +973,20 @@ public class ClickGuiScreen extends Screen {
 		return y + 18;
 	}
 
+	private int hudArrayValue(DrawContext ctx, Module m, Module.Value v, int sx, int y, int sw, int mouseX, int mouseY) {
+		boolean on = HudManager.arrayValueSelected(m.getId(), v.getId());
+		String label = (m.getName() + " // " + v.getLabel()).toUpperCase(Locale.ROOT);
+		ctx.drawText(textRenderer, label, sx + 8, y + 4, on ? pal.text : pal.muted, false);
+		Rect r = new Rect(sx + sw - 42, y, 42, 16);
+		boolean hover = themeClip.contains(mouseX, mouseY) && r.contains(mouseX, mouseY);
+		ctx.fill(r.x, r.y, r.right(), r.bottom(), on ? pal.primary : (hover ? pal.hover : pal.line));
+		ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, on ? pal.primaryDim : pal.panel2);
+		String t = on ? "ON" : "OFF";
+		ctx.drawText(textRenderer, t, r.x + (42 - textRenderer.getWidth(t)) / 2, r.y + 4, on ? pal.white : pal.muted, false);
+		hudHits.add(new ThemeHit("arrval", m.getId() + ":" + v.getId(), r));
+		return y + 18;
+	}
+
 	private void drawHudPage(DrawContext ctx, int mouseX, int mouseY) {
 		hudHits.clear();
 		int sx = contentX + 12;
@@ -1000,6 +1046,13 @@ public class ClickGuiScreen extends Screen {
 			y = hudToggle(ctx, "hud.arraylist.bg", "MODULE BACKGROUND", sx, y, sw, mouseX, mouseY);
 			y = hudToggle(ctx, "hud.arraylist.border", "BORDER", sx, y, sw, mouseX, mouseY);
 			y = hudToggle(ctx, "hud.arraylist.suffix", "SHOW SUFFIX", sx, y, sw, mouseX, mouseY);
+			ctx.drawText(textRenderer, "ARRAY LIST VALUES (CLICK TO ADD OR REMOVE)", sx + 8, y + 4, pal.muted, false);
+			y += 12;
+			for (Module vm : Modules.all()) {
+				for (Module.Value v : vm.getValues()) {
+					y = hudArrayValue(ctx, vm, v, sx, y, sw, mouseX, mouseY);
+				}
+			}
 			y = hudToggle(ctx, "hud.arraylist.catcolor", "CATEGORY COLORS", sx, y, sw, mouseX, mouseY);
 			y = hudHex(ctx, "hud.arraylist.color", "TEXT COLOR OVERRIDE (HEX)", sx, y, sw, mouseX, mouseY);
 		}
@@ -1013,6 +1066,15 @@ public class ClickGuiScreen extends Screen {
 			y = hudToggle(ctx, "hud.map.border", "BORDER", sx, y, sw, mouseX, mouseY);
 			y = hudHex(ctx, "hud.map.color", "MAP TINT/COLOR (HEX)", sx, y, sw, mouseX, mouseY);
 			ctx.drawText(textRenderer, "MAP IMAGE: config/nyx/donut_map.png (F5 IN EDITOR RELOADS)", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
+			y += 16;
+		}
+		y = hudSection(ctx, "blockcount", "BLOCK COUNT", sx, y, sw, mouseX, mouseY);
+		if (openHudSections.contains("blockcount")) {
+			y = hudToggle(ctx, "hud.blockcount.show", "SHOW BLOCK COUNT", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.blockcount.bg", "BACKGROUND", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.blockcount.border", "BORDER", sx, y, sw, mouseX, mouseY);
+			y = hudHex(ctx, "hud.blockcount.color", "TEXT COLOR (HEX)", sx, y, sw, mouseX, mouseY);
+			ctx.drawText(textRenderer, "BLOCK COUNT: GENERAL > BLOCK COUNT IN SCAFFOLD", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
 			y += 16;
 		}
 		ctx.disableScissor();
@@ -1065,6 +1127,14 @@ public class ClickGuiScreen extends Screen {
 						if (this.client != null) this.client.setScreen(new HudEditorScreen());
 					} else {
 						HudManager.resetAll();
+					}
+				}
+				case "arrval" -> {
+					finishHudEdit();
+					int idx = h.arg.indexOf(':');
+					if (idx > 0) {
+						HudManager.toggleArrayValue(h.arg.substring(0, idx), h.arg.substring(idx + 1));
+						UiSound.click();
 					}
 				}
 				default -> {

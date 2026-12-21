@@ -36,7 +36,7 @@ Read it fully, then read `README.md` for the user facing docs.
 | `hud/HudEditorScreen.java` | HUD edit mode: drag, map resize, snap, resets, ESC back to HUD settings. |
 | `module/Modules.java` | Module list and every option. Module ids are constants here. |
 | `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text). |
-| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `SnapTap.java` | Module logic. |
+| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Scaffold manages sneaking at edges and the block count HUD. |
 | `friends/FriendsManager.java` | Friends list in config text `friends.list`. |
 | `mixin/*` | Mouse accessor, key binding snap tap, client frame/attack/use hooks for BlockHit. |
 
@@ -90,6 +90,12 @@ These are the open requests from the project owner. Do them in this order.
 3. Keep the BlockHit rules: real right-button press/release, no custom packets, friends are ignored by Predict.
 4. After the change: build, update `README.md`, commit, push to `main`, and report what you checked. State that in game behavior was not verified.
 
+## Array list values and Scaffold
+
+- Modules can add named live values with `Module.value(id, label, supplier)` (for example `auto_clicker` has `cps`). Chosen values save in config text `hud.arraylist.values.<moduleId>` as comma separated value ids. Several values show as `value1, value2` after the module name.
+- Option groups use `Option.group(name)` and mode visibility uses `Option.showWhen(optionId, values)`. `ClickGuiScreen` skips hidden options in layout and draw.
+- Scaffold is a Utility module with mode-specific groups, pitch check, block count HUD (`hud.blockcount.*`) and sneak assist through `KeyBindingMixin` (`Scaffold.isSneakForced`).
+
 ## Status of things not yet checked in game
 
 - Theme presets, glass blur and opacity.
@@ -97,4 +103,5 @@ These are the open requests from the project owner. Do them in this order.
 - UI sounds.
 - BlockHit blocking.
 - Friends and config profiles.
+- Scaffold modes, block count HUD and array list values.
 - All of these compile and build. None of them has been seen in a running game.

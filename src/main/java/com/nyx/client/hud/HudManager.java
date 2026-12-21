@@ -16,6 +16,7 @@ import com.nyx.client.module.Category;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
+import com.nyx.client.module.Scaffold;
 import com.nyx.client.theme.ThemeManager;
 
 import net.fabricmc.loader.api.FabricLoader;
@@ -33,11 +34,11 @@ import net.minecraft.util.Identifier;
  * All state lives in the existing config maps (toggles/sliders/modes/texts/hudPos).
  */
 public final class HudManager {
-	public static final String[] ELEMENTS = { "fps", "ping", "arraylist", "map" };
-	public static final String[] ELEMENT_NAMES = { "FPS", "PING", "ARRAY LIST", "DONUT SMP MAP" };
+	public static final String[] ELEMENTS = { "fps", "ping", "arraylist", "map", "blockcount" };
+	public static final String[] ELEMENT_NAMES = { "FPS", "PING", "ARRAY LIST", "DONUT SMP MAP", "BLOCK COUNT" };
 
 	/** Live bounds of each element, index matches ELEMENTS. Editor and hit tests use them. */
-	public static final int[][] BOUNDS = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+	public static final int[][] BOUNDS = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
 
 	private static final Map<String, Integer> TEXT_WIDTH_CACHE = new HashMap<>();
 
@@ -98,6 +99,9 @@ public final class HudManager {
 		DEF_BOOL.put("hud.arraylist.catcolor", false);
 		DEF_BOOL.put("hud.map.rounded", true);
 		DEF_BOOL.put("hud.map.border", true);
+		DEF_BOOL.put("hud.blockcount.show", true);
+		DEF_BOOL.put("hud.blockcount.bg", true);
+		DEF_BOOL.put("hud.blockcount.border", true);
 		DEF_BOOL.put("hud.editor.snap", true);
 	}
 
@@ -246,6 +250,8 @@ public final class HudManager {
 		else clearBounds(2);
 		if (show("map")) renderMap(ctx, mc);
 		else clearBounds(3);
+		if (show("blockcount") && Scaffold.shouldShowBlockCount()) renderBlockCount(ctx, mc);
+		else clearBounds(4);
 	}
 
 	private static void clearBounds(int i) {
@@ -420,7 +426,44 @@ public final class HudManager {
 		};
 	}
 
+	/** Value ids chosen for a module's array list suffix (config text hud.arraylist.values.<module>). */
+	public static List<String> arrayValueIds(String moduleId) {
+		String raw = text("hud.arraylist.values." + moduleId, "");
+		List<String> out = new ArrayList<>();
+		if (raw == null) return out;
+		for (String part : raw.split(",")) {
+			String t = part.trim();
+			if (!t.isEmpty()) out.add(t);
+		}
+		return out;
+	}
+
+	public static boolean arrayValueSelected(String moduleId, String valueId) {
+		return arrayValueIds(moduleId).contains(valueId);
+	}
+
+	public static void toggleArrayValue(String moduleId, String valueId) {
+		List<String> ids = arrayValueIds(moduleId);
+		if (!ids.remove(valueId)) ids.add(valueId);
+		setText("hud.arraylist.values." + moduleId, String.join(",", ids));
+	}
+
 	private static String arraySuffix(Module m) {
+		List<Module.Value> values = m.getValues();
+		if (!values.isEmpty()) {
+			List<String> selected = arrayValueIds(m.getId());
+			if (!selected.isEmpty()) {
+				StringBuilder sb = new StringBuilder();
+				for (Module.Value v : values) {
+					if (!selected.contains(v.id())) continue;
+					String cur = v.current();
+					if (cur == null || cur.isEmpty()) continue;
+					if (sb.length() > 0) sb.append(", ");
+					sb.append(cur);
+				}
+				if (sb.length() > 0) return " " + sb;
+			}
+		}
 		if (!bool("hud.arraylist.suffix", false)) return "";
 		String info = m.getInfo();
 		if (info == null || info.isEmpty()) return "";
@@ -687,6 +730,38 @@ public final class HudManager {
 		ctx.fill(mx - 3, my - 3, mx + 4, my + 4, 0xFF000000);
 		ctx.fill(mx - 2, my - 2, mx + 3, my + 3, pal.primary);
 		ctx.fill(mx - 1, my - 1, mx + 2, my + 2, pal.accent);
+	}
+
+	/* ---------- Block count (Scaffold) ---------- */
+
+	private static void renderBlockCount(DrawContext ctx, MinecraftClient mc) {
+		if (mc.player == null) return;
+		ThemeManager.Palette pal = ThemeManager.palette();
+		float s = globalScale();
+		int count = Scaffold.countPlaceable(mc.player);
+		String label = "BLOCKS: ";
+		String value = String.valueOf(count);
+		int textColor = elemColor("blockcount", pal.text);
+		int accent = elemColor("blockcount", pal.accent);
+		int pad = (int) Math.round(4 * s);
+		int lw = textWidth(label, s);
+		int vw = textWidth(value, s);
+		int w = lw + vw + pad * 2;
+		int h = (int) Math.ceil(9 * s) + pad * 2 - 2;
+		int sw = mc.getWindow().getScaledWidth();
+		int sh = mc.getWindow().getScaledHeight();
+		int x = pos("blockcount.x", (sw - w) / 2);
+		int y = pos("blockcount.y", (sh - h) / 2);
+		int bg = op(elemColor("blockcount", pal.panel2), globalOpacity());
+		int border = op(pal.line2, Math.min(100, globalOpacity() + 10));
+		boolean bgOn = bool("hud.blockcount.bg", true);
+		boolean borderOn = bool("hud.blockcount.border", true);
+		if (bgOn || borderOn) panelBox(ctx, x, y, w, h, bgOn ? bg : 0x00000000, border, borderOn);
+		int tx = x + pad;
+		int ty = y + pad - 1;
+		drawScaled(ctx, label, tx, ty, textColor, s, true);
+		drawScaled(ctx, value, tx + lw, ty, accent, s, true);
+		setBounds(4, x, y, w, h);
 	}
 
 	private static void setBounds(int i, int x, int y, int w, int h) {

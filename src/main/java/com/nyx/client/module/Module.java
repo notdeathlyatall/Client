@@ -30,6 +30,25 @@ public class Module {
 	// Settings shown inside the module card
 	private final List<Option> settings = new ArrayList<>();
 
+	// Named live values that the array list can show (for example CPS)
+	private final List<Value> values = new ArrayList<>();
+
+	/** One live value of a module, selectable for the array list suffix. */
+	public record Value(String id, String label, java.util.function.Supplier<String> supplier) {
+		public String getId() {
+			return id;
+		}
+
+		public String getLabel() {
+			return label;
+		}
+
+		public String current() {
+			String v = supplier == null ? null : supplier.get();
+			return v == null ? "" : v;
+		}
+	}
+
 	// Current state
 	private boolean enabled;
 	private double value;
@@ -69,6 +88,16 @@ public class Module {
 	public Module option(Option option) {
 		settings.add(option);
 		return this;
+	}
+
+	/** Adds a named live value that the array list can show. */
+	public Module value(String id, String label, java.util.function.Supplier<String> supplier) {
+		values.add(new Value(id, label, supplier));
+		return this;
+	}
+
+	public List<Value> getValues() {
+		return values;
 	}
 
 	/** Sets the live status text shown on the card, for example "8.3 CPS". */

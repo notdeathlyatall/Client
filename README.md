@@ -75,6 +75,25 @@ Generates clicks while you hold a mouse button. The rate stays between the Min C
 
 Left clicks are not slowed by the vanilla miss timer. Right clicks run at most once per tick, because vanilla processes item use once per tick.
 
+### Utility — Scaffold
+
+Assists with bridging techniques. The module never places blocks; it manages the sneak key at block edges. It needs a placeable block in your hand.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Mode | mode | LEGIT | LEGIT: auto sneak at edges while moving backwards. GODBRIDGE: auto sneak for diagonal bridging after manual blocks. TELLYBRIDGE: auto sneak at edges while jumping backwards. |
+| Pitch Check | toggle | on | Only works when you look down at least the Pitch Angle. |
+| Pitch Angle | slider 0–90 deg | 60 deg | Minimum downward look angle. Straight down = 90. Shown when Pitch Check is on. |
+| Block Count | toggle | on | Show the block count HUD at the center of the screen. |
+| Sneak Delay | slider 0–20 t | 2 t | LEGIT: ticks to stay sneaking after a block placement. |
+| Require Sneak | toggle | off | LEGIT: only works while you hold the sneak key yourself. |
+| Prevent Double Shift | toggle | on | LEGIT: keeps one sneak state for both blocks of a diagonal step. |
+| Activation Blocks | slider 0–20 | 2 | GODBRIDGE / TELLYBRIDGE: manual blocks needed before assist starts. |
+| Require Right Click | toggle | on | TELLYBRIDGE: only works while you hold right click and the back key. |
+| Y Increase | slider 0–5 m | 1 m | TELLYBRIDGE: max upward movement from the start height. |
+
+Only the settings of the selected mode are shown. The Block Count HUD counts placeable blocks in your inventory and off hand. It shows in HUD settings as **BLOCK COUNT** and can be moved in the HUD editor.
+
 ### Movement — Snap Tap
 
 While two opposite keys are held, only the key pressed last moves you. Release it and the older key takes over again in the same frame. Nothing is sent to the server; the older binding is just reported as not pressed while the newer key is held.
@@ -132,8 +151,9 @@ Open **Settings** in the sidebar, then the **THEME** tab. Every change applies l
 Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 
 - **HUD ENABLED**, **GLOBAL SCALE**, **GLOBAL OPACITY**, **ELEMENT SPACING**.
-- Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color).
-- **HUD EDITOR** opens edit mode: drag any element, drag the map corner handle to resize, right click an element to reset its position, **G** toggles snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
+- Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, per-module values, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color), **BLOCK COUNT** (show, background, border, HEX color).
+- **ARRAY LIST VALUES**: click a module value toggle (for example `AUTOCLICKER // CPS` or `SCAFFOLD // BLOCKS`) to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`.
+- **HUD EDITOR** button opens grid edit mode: drag any element on the grid, drag the map corner handle to resize, right click an element to reset its position, click **GRID SNAP** in the header or press **G** to toggle snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
 - FPS comes from Minecraft's own FPS counter. Ping comes from the server player list entry; singleplayer shows `--` and a missing connection shows `N/A`.
 - **Donut SMP region map**: NYX ships no map data and no invented position. Put your own map image at `config/nyx/donut_map.png` (use the Donut SMP map image you are allowed to use). Without that file the widget shows `NO MAP IMAGE`. The player marker is drawn only when the map is loaded and you set real world bounds in config text `hud.map.cal` as `minX,maxX,minZ,maxZ` for the image; nothing is drawn without that calibration.
 

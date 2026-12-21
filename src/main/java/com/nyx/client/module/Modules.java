@@ -12,6 +12,7 @@ public final class Modules {
 	public static final String AUTO_CLICKER = "auto_clicker";
 	public static final String SNAP_TAP = "snap_tap";
 	public static final String BLOCK_HIT = "block_hit";
+	public static final String SCAFFOLD = "scaffold";
 
 	private static final List<Module> ALL = new ArrayList<>();
 
@@ -40,6 +41,7 @@ public final class Modules {
 		// COMBAT
 		ALL.add(Module.toggle(AUTO_CLICKER, "AutoClicker", "Automates clicking for you.", Category.COMBAT)
 				.setInfo(AutoClicker::infoText)
+				.value("cps", "CPS", AutoClicker::infoText)
 				.option(Option.toggle("left_click", "Left Click", "Generates left clicks while you hold the attack button.", true))
 				.option(Option.toggle("right_click", "Right Click", "Also generates right clicks while you hold the use button."))
 				.option(Option.toggle("hold_to_click", "Hold to Click", "Only clicks while you hold down the mouse button.", true))
@@ -76,6 +78,22 @@ public final class Modules {
 		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)
 				.option(Option.toggle("left_right", "Left Right (A / D)", "Snap tap for the A and D keys.", true))
 				.option(Option.toggle("forward_back", "Forward Back (W / S)", "Snap tap for the W and S keys.")));
+
+		// UTILITY
+		ALL.add(Module.toggle(SCAFFOLD, "Scaffold", "Assists with bridging techniques.", Category.UTILITY)
+				.setInfo(Scaffold::infoText)
+				.value("blocks", "BLOCKS", Scaffold::blockCountText)
+				.option(Option.mode("mode", "Mode", "LEGIT: auto sneak at edges while moving backwards. GODBRIDGE: auto sneak for diagonal bridging after manual blocks. TELLYBRIDGE: auto sneak at edges while jumping backwards.", "LEGIT", "GODBRIDGE", "TELLYBRIDGE"))
+				.option(Option.toggle("pitch_check", "Pitch Check", "Only works when you look down at least the Pitch Angle. Off = any angle.", true))
+				.option(Option.slider("pitch_threshold", "Pitch Angle", "Minimum downward look angle in degrees. Straight down = 90.", 0, 90, 5, 60, " deg").showWhen("pitch_check", "ON"))
+				.option(Option.toggle("block_count", "Block Count", "Show the placeable block count HUD at the center of the screen.", true))
+				.option(Option.slider("sneak_delay", "Sneak Delay", "LEGIT: how many ticks to stay sneaking after a block placement.", 0, 20, 1, 2, "t").group("LEGIT").showWhen("mode", "LEGIT"))
+				.option(Option.toggle("require_sneak", "Require Sneak", "LEGIT: only works while you hold the sneak key yourself.").group("LEGIT").showWhen("mode", "LEGIT"))
+				.option(Option.toggle("prevent_double_shift", "Prevent Double Shift", "LEGIT: keeps one sneak state for both blocks of a diagonal step.", true).group("LEGIT").showWhen("mode", "LEGIT"))
+				.option(Option.slider("god_activation_blocks", "Activation Blocks", "GODBRIDGE: how many blocks you must place manually before assist starts.", 0, 20, 1, 2, "").group("GODBRIDGE").showWhen("mode", "GODBRIDGE"))
+				.option(Option.toggle("telly_require_right_click", "Require Right Click", "TELLYBRIDGE: only works while you hold right click and the back key.", true).group("TELLYBRIDGE").showWhen("mode", "TELLYBRIDGE"))
+				.option(Option.slider("telly_activation_blocks", "Activation Blocks", "TELLYBRIDGE: how many blocks you must place manually before assist starts.", 0, 20, 1, 2, "").group("TELLYBRIDGE").showWhen("mode", "TELLYBRIDGE"))
+				.option(Option.slider("telly_y_increase", "Y Increase", "TELLYBRIDGE: max upward movement from the start height, in blocks.", 0.0, 5.0, 0.5, 1.0, "m").group("TELLYBRIDGE").showWhen("mode", "TELLYBRIDGE")));
 	}
 
 	private Modules() {
