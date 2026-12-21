@@ -5,7 +5,8 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 ## Features
 
 - Opens and closes with **Right Alt** by default. It works while you play, not only in menus.
-- Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other**.
+- Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other**, plus **ALL**, **ENABLED** and **FAVORITES**.
+- **Search bar** under the header: type to filter modules in the open section.
 - Combat modules: **AimAssist** and **AutoClicker**, one Movement module: **Snap Tap**, with toggles, sliders, mode selectors and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Hard pixel edges and Minecraft's pixel font. No blur, no smooth effects.
@@ -129,6 +130,8 @@ The block is a normal right-button press and release given to the vanilla mouse 
 ### Other GUI additions
 
 - **Module keybinds**: right-click a module card to open its settings. The **KEYBIND** row is at the bottom of the card. Click it, then press a key to bind. Click it again or press Esc to cancel on the binding screen. Right-click the row or press Backspace/Delete while listening to clear it. Bound keys turn the module on and off in game. Keybinds save in `config/nyx.json` under `moduleKeys`.
+- **Search bar**: click the box under the header and type to filter modules. Esc clears the text, Enter leaves the box. Click the X to clear.
+- **ALL** sidebar section: shows every module (header **ALL MODULES**). **ENABLED** shows the modules that are on. Both work with the search bar.
 - **DONUT SMP** sidebar section.
 - **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
 - **UI SOUNDS** toggle in Settings > GENERAL (on by default): button click sounds for tabs, toggles, mode switches and favorites.
@@ -166,6 +169,7 @@ Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 - **Right click a module card**: open or close its settings
 - **Module keybind**: click the KEYBIND row in an expanded module card, then press a key. The key toggles the module in game.
 - **Click outside the window**: close the GUI
+- **Search bar**: click the box and type to filter modules in the open section. Esc clears, Enter leaves.
 - **Scroll wheel**: scroll the module list
 
 ## Build

@@ -29,7 +29,7 @@ Read it fully, then read `README.md` for the user facing docs.
 | `NyxClient.java` | Mod entry. Loads config and modules, registers the HUD render callback. |
 | `config/NyxConfig.java` | Config data: menu key, per-module keybinds (`moduleKeys`), option values, theme, `hudPos`, `favorites`. |
 | `config/ConfigManager.java` | Load/save `config/nyx.json`, normalize, named profiles in `config/nyx/configs/<name>.json`. |
-| `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
+| `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar (sections, ALL, ENABLED, FAVORITES, SETTINGS), search bar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
 | `gui/UiSound.java` | GUI click sounds. Toggle key `ui.sounds`. |
 | `theme/ThemeManager.java` | Palettes (11 presets + Custom), glass, opacity, blur, HEX colors, `palette()` helper. |
 | `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map), options, positions, reset. |
@@ -91,6 +91,20 @@ These are the open requests from the project owner. Do them in this order.
    - Add a separate toggle only if the owner asks for it. Do not invent extra options.
 3. Keep the BlockHit rules: real right-button press/release, no custom packets, friends are ignored by Predict.
 4. After the change: build, update `README.md`, commit, push to `main`, and report what you checked. State that in game behavior was not verified.
+
+## Module roadmap
+
+- `ROADMAP.md` is the master module roadmap. Read it before you add a module.
+- Every module in `ROADMAP.md` starts with the `[INCOMPLETE]` tag. Never remove the tag on your own. The owner must ask for it.
+- The current modules **Aim Assist, Block Hit, Scaffold, Auto Clicker, Snap Tap** are already implemented. They have no `[INCOMPLETE]` tag. Do not add the tag to them.
+- Do not delete modules from `ROADMAP.md`. Do not duplicate module entries. Keep module names and categories.
+- **Do not add a Right Clicker module.** Right click is the `Right Click` option inside AutoClicker.
+- After a new module is implemented, keep its `[INCOMPLETE]` tag until the owner says to remove it.
+
+## Search bar and module views
+
+- The Click GUI has a search bar under the header. Click it and type to filter the current view by module name or id. Esc clears the text, Enter leaves the search box.
+- Sidebar views: category tabs, **ALL** (all modules, header `ALL MODULES`), **ENABLED** (enabled toggle modules), **FAVORITES**, and **SETTINGS**. The search text filters the active view.
 
 ## Array list values and Scaffold
 

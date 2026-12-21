@@ -107,7 +107,7 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
-	private record Tab(Category category, boolean settings, String label) {
+	private record Tab(Category category, String view, boolean settings, String label) {
 	}
 
 	private record Card(Module module, int x, int y, int w, int h) {
@@ -135,6 +135,10 @@ public class ClickGuiScreen extends Screen {
 	private final List<KeybindRect> keybindRects = new ArrayList<>();
 
 	private Category category = Category.COMBAT;
+	private String view = "category";
+	private String searchText = "";
+	private boolean searchFocused = false;
+	private Rect searchRect = new Rect(0, 0, 0, 0);
 	private boolean showingSettings = false;
 	private boolean listening = false;
 	private Module dragging = null;
@@ -156,9 +160,11 @@ public class ClickGuiScreen extends Screen {
 
 	public ClickGuiScreen() {
 		super(Text.literal("NYX Click GUI"));
-		for (Category c : Category.values()) tabs.add(new Tab(c, false, c.title));
-		tabs.add(new Tab(null, false, "FAVORITES"));
-		tabs.add(new Tab(null, true, "SETTINGS"));
+		for (Category c : Category.values()) tabs.add(new Tab(c, "category", false, c.title));
+		tabs.add(new Tab(null, "all", false, "ALL"));
+		tabs.add(new Tab(null, "enabled", false, "ENABLED"));
+		tabs.add(new Tab(null, "favorites", false, "FAVORITES"));
+		tabs.add(new Tab(null, "settings", true, "SETTINGS"));
 	}
 
 	public ClickGuiScreen(String page, boolean settings) {
@@ -178,6 +184,7 @@ public class ClickGuiScreen extends Screen {
 		finishThemeEdit();
 		finishHudEdit();
 		keybindListening = null;
+		searchFocused = false;
 		listening = false;
 		dragging = null;
 		draggingOption = null;
@@ -257,7 +264,8 @@ public class ClickGuiScreen extends Screen {
 		sidebarW = winW < 460 ? 82 : 92;
 		contentX = sidebarX + sidebarW + 2;
 		contentRight = winX + winW - 3;
-		listTop = bodyTop + 30;
+		searchRect = new Rect(contentX + 10, bodyTop + 26, contentRight - contentX - 20, 16);
+		listTop = bodyTop + 48;
 		listBottom = footerY - 2;
 
 		closeRect = new Rect(winX + winW - 3 - 8 - 14, titleTop + 6, 14, 14);
@@ -301,7 +309,7 @@ public class ClickGuiScreen extends Screen {
 			return;
 		}
 
-		List<Module> mods = category == null ? favoriteModules() : Modules.byCategory(category);
+		List<Module> mods = viewModules();
 		int pad = 10;
 		int innerX = contentX + pad;
 		int innerW = contentRight - 8 - pad - innerX;
@@ -363,6 +371,23 @@ public class ClickGuiScreen extends Screen {
 	private static List<Module> favoriteModules() {
 		List<Module> out = new ArrayList<>();
 		for (Module m : Modules.all()) if (isFavorite(m)) out.add(m);
+		return out;
+	}
+
+	/** Modules for the active view, filtered by the search text. */
+	private List<Module> viewModules() {
+		List<Module> mods = switch (view) {
+			case "all" -> new ArrayList<>(Modules.all());
+			case "enabled" -> Modules.enabledModules();
+			case "favorites" -> favoriteModules();
+			default -> category == null ? new ArrayList<>() : Modules.byCategory(category);
+		};
+		String q = searchText.trim().toLowerCase(Locale.ROOT);
+		if (q.isEmpty()) return mods;
+		List<Module> out = new ArrayList<>();
+		for (Module m : mods) {
+			if (m.getName().toLowerCase(Locale.ROOT).contains(q) || m.getId().toLowerCase(Locale.ROOT).contains(q)) out.add(m);
+		}
 		return out;
 	}
 
@@ -457,7 +482,8 @@ public class ClickGuiScreen extends Screen {
 		for (int i = 0; i < tabs.size(); i++) {
 			Tab tab = tabs.get(i);
 			Rect r = navRects.get(i);
-			boolean active = tab.settings ? showingSettings : (!showingSettings && category == tab.category);
+			boolean active = tab.settings ? showingSettings
+					: (!showingSettings && (tab.view.equals("category") ? category == tab.category : view.equals(tab.view)));
 			boolean hover = r.contains(mouseX, mouseY);
 
 			if (active) {
@@ -467,22 +493,35 @@ public class ClickGuiScreen extends Screen {
 				ctx.fill(r.x, r.y, r.right(), r.bottom(), pal.panel3);
 			}
 
+			int ty = r.y + Math.max(4, (r.h - 8) / 2);
 			int blip = active ? pal.accent : (hover ? pal.text : pal.muted);
-			ctx.fill(r.x + 10, r.y + 9, r.x + 14, r.y + 13, blip);
+			ctx.fill(r.x + 10, r.y + Math.max(4, (r.h - 4) / 2), r.x + 14, r.y + Math.max(4, (r.h - 4) / 2) + 4, blip);
 
 			int color = active ? pal.white : (hover ? pal.text : pal.muted);
 			if (active) {
-				drawBold(ctx, tab.label, r.x + 19, r.y + 7, color, true);
+				drawBold(ctx, tab.label, r.x + 19, ty, color, true);
 			} else {
-				ctx.drawText(textRenderer, tab.label, r.x + 19, r.y + 7, color, true);
+				ctx.drawText(textRenderer, tab.label, r.x + 19, ty, color, true);
 			}
 		}
 	}
 
 	private void drawContent(DrawContext ctx, int mouseX, int mouseY) {
 		// Header
-		String title = showingSettings ? "SETTINGS" : (category == null ? "FAVORITES" : category.title);
-		int count = category == null ? favoriteModules().size() : Modules.byCategory(category).size();
+		String title;
+		int count;
+		if (showingSettings) {
+			title = "SETTINGS";
+			count = 0;
+		} else {
+			title = switch (view) {
+				case "all" -> "ALL MODULES";
+				case "enabled" -> "ENABLED";
+				case "favorites" -> "FAVORITES";
+				default -> category == null ? "FAVORITES" : category.title;
+			};
+			count = viewModules().size();
+		}
 		String sub = showingSettings ? "CLIENT CONFIG" : count + (count == 1 ? " MODULE" : " MODULES");
 		drawBold(ctx, title, contentX + 12, bodyTop + 9, pal.accent, true);
 		ctx.drawText(textRenderer, sub, contentRight - 12 - textRenderer.getWidth(sub), bodyTop + 10, pal.muted, false);
@@ -492,6 +531,7 @@ public class ClickGuiScreen extends Screen {
 			drawSettings(ctx, mouseX, mouseY);
 			return;
 		}
+		drawSearchBar(ctx, mouseX, mouseY);
 
 		// Module cards, clipped to the list viewport
 		ctx.enableScissor(contentX, listTop, contentRight, listBottom);
@@ -517,6 +557,21 @@ public class ClickGuiScreen extends Screen {
 			int thumbY = listTop + (int) Math.round((viewH - thumbH) * (scroll / maxScroll));
 			ctx.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, pal.primaryDim);
 			ctx.fill(trackX, thumbY, trackX + 1, thumbY + thumbH, pal.primaryLo);
+		}
+	}
+
+	private void drawSearchBar(DrawContext ctx, int mouseX, int mouseY) {
+		Rect r = searchRect;
+		boolean hover = r.contains(mouseX, mouseY);
+		ctx.fill(r.x - 1, r.y - 1, r.right() + 1, r.bottom() + 1, searchFocused ? pal.accent : (hover ? pal.hover : pal.line));
+		ctx.fill(r.x, r.y, r.right(), r.bottom(), pal.chipBg);
+		boolean placeholder = searchText.isEmpty();
+		String shown = searchFocused ? searchText + "_" : (placeholder ? "SEARCH MODULES..." : searchText);
+		ctx.drawText(textRenderer, fitText(shown, r.w - 22), r.x + 4, r.y + 4,
+				(placeholder && !searchFocused) ? pal.primaryDim : pal.text, false);
+		if (!searchText.isEmpty()) {
+			String clear = "X";
+			ctx.drawText(textRenderer, clear, r.right() - 6 - textRenderer.getWidth(clear), r.y + 4, hover ? pal.accent : pal.muted, false);
 		}
 	}
 
@@ -1413,6 +1468,12 @@ public class ClickGuiScreen extends Screen {
 			return;
 		}
 
+		if (searchFocused) {
+			String hint = "SEARCH // TYPE TO FILTER  ESC = CLEAR";
+			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
+			return;
+		}
+
 		String keybind = "KEYBIND: " + keyName(ConfigManager.get().menuKey);
 		ctx.drawText(textRenderer, keybind, right - 10 - textRenderer.getWidth(keybind), footerY + 6, pal.muted, false);
 	}
@@ -1516,6 +1577,7 @@ public class ClickGuiScreen extends Screen {
 			if (navRects.get(i).contains(mx, my)) {
 				Tab tab = tabs.get(i);
 				listening = false;
+				searchFocused = false;
 				dragging = null;
 				UiSound.click();
 				if (tab.settings) {
@@ -1523,12 +1585,26 @@ public class ClickGuiScreen extends Screen {
 				} else {
 					showingSettings = false;
 					category = tab.category;
+					view = tab.view;
 					scroll = 0;
 					expandedModule = null;
 				}
 				return true;
 			}
 		}
+
+		// Search bar (module views only).
+		if (!showingSettings && searchRect.contains(mx, my)) {
+			if (!searchText.isEmpty() && mx >= searchRect.right() - 18) {
+				searchText = "";
+			} else {
+				finishEditing();
+				keybindListening = null;
+				searchFocused = true;
+			}
+			return true;
+		}
+		searchFocused = false;
 
 		if (mx < contentX || mx >= contentRight || my >= footerY) return true;
 
@@ -1741,6 +1817,15 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean charTyped(CharInput input) {
+		if (searchFocused) {
+			int cp = input.codepoint();
+			boolean printable = cp >= 32 && cp != 127 && input.isValidChar();
+			if (printable) {
+				String ch = new String(Character.toChars(cp));
+				if (searchText.length() < 32) searchText += ch;
+			}
+			return true;
+		}
 		if (editingConfigName || editingFriendAdd) {
 			int cp = input.codepoint();
 			boolean letter = (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= '0' && cp <= '9');
@@ -1785,6 +1870,23 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyInput input) {
+		if (searchFocused) {
+			if (input.isEscape()) {
+				if (!searchText.isEmpty()) searchText = "";
+				else searchFocused = false;
+				return true;
+			}
+			int key = input.key();
+			if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+				searchFocused = false;
+				return true;
+			}
+			if (key == GLFW.GLFW_KEY_BACKSPACE) {
+				if (!searchText.isEmpty()) searchText = searchText.substring(0, searchText.length() - 1);
+				return true;
+			}
+			return true;
+		}
 		if (keybindListening != null) {
 			if (input.isEscape()) {
 				keybindListening = null;
