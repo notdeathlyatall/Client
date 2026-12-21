@@ -6,11 +6,11 @@ on:
       tag:
         description: 'Release tag (for example v1.0.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v'
       jar_name:
         description: 'Name of the jar file (for example nyx-1.0.0.jar)'
         required: true
-        default: 'nyx-1.0.0.jar'
+        default: 'nyx.jar'
 
 permissions:
   contents: write
