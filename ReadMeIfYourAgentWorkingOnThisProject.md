@@ -38,7 +38,7 @@ Read it fully, then read `README.md` for the user facing docs.
 | `module/Modules.java` | Module list and every option. Module ids are constants here. |
 | `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text, multi-select). |
 | `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `Triggerbot.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Triggerbot clicks on hover over a valid target. Scaffold manages sneaking at edges and the block count HUD. |
-| `module/Category.java` | Sidebar sections. Only sections with modules exist: COMBAT, MOVEMENT, UTILITY, MACRO (currently empty). |
+| `module/Category.java` | Sidebar sections: COMBAT, MOVEMENT, RENDER, UTILITY, WORLD, INVENTORY, NETWORK, MINIGAMES, OTHER, MACRO (currently empty), DONUTSMP. |
 | `friends/FriendsManager.java` | Friends list in config text `friends.list`. |
 | `mixin/*` | Mouse accessor, key binding snap tap, client frame/attack/use hooks for BlockHit. |
 
@@ -113,7 +113,7 @@ These are the open requests from the project owner. Do them in this order.
 - Modules can add named live values with `Module.value(id, label, supplier)` (for example `auto_clicker` has `cps`). Chosen values save in config text `hud.arraylist.values.<moduleId>` as comma separated value ids. Several values show as `value1, value2` after the module name.
 - Current array list values (owner's choices): AimAssist `strength` = the Smoothness value; AutoClicker `cps` = live CPS, `left_cps` and `right_cps` = min-max range like `10-20`; BlockHit `chance` = Chance with `%`; Scaffold `blocks` = block count, `mode` = `LEGIT`; Snap Tap `active` = `ACTIVE` or `INACTIVE`; Triggerbot = **nothing** (owner chose nothing).
 - **When you build a new module, always ask the owner what the array list must show for it (value and format, or nothing), then write the answer here.** Do not add a value on your own.
-- Sidebar sections come from `Category`. Only sections with modules exist. Empty categories were removed and a `MACRO` section was added. Do not add a section without modules unless the owner asks.
+- Sidebar sections come from `Category`. All sections stay listed even when they have no modules (they show `NO MODULES IN THIS SECTION`). `MACRO` is a new section, currently empty. Do not remove a section or add a new one without the owner asking.
 - Triggerbot is a Combat module. It attacks via a real left-button press/release through `MouseAccessor` like AutoClicker. Options: Target Settings group, Randomization (NORMAL / EXTRA+), Extra Delay (-10..10 ticks, negative = early), Mouse Over Delay (ticks), Require Mouse Down, Ignore Activation Click, Air Crits, Shield Check, Select First Hit (`PlayerEntity#getLastAttacker`), Target Miss Chance, Early Hit Chance, Limit to Items + list. A valid mace smash (mace in hand, in air, fall distance > 1.5) skips cooldown and extra delay. BlockHit and Triggerbot hooks use the same `MinecraftClientMixin` frame hook; Triggerbot needs no extra mixin.
 - Option groups use `Option.group(name)` and option visibility uses `Option.showWhen(optionId, values)`. `ClickGuiScreen` skips hidden options in layout and draw.
 - `Option.multi(id, name, description, defaultChoices, choices...)` is a multi-select option. Selected choices are saved as a comma list in config text (`texts` map) like TEXT and NUMBER.

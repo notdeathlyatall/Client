@@ -5,7 +5,7 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 ## Features
 
 - Opens and closes with **Right Alt** by default. It works while you play, not only in menus.
-- Left sidebar shows only sections that have modules: **Combat, Movement, Utility, Macro**, plus **ALL**, **ENABLED** and **FAVORITES**. Empty sections are removed.
+- Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other, Macro, Donut SMP**, plus **ALL**, **ENABLED** and **FAVORITES**.
 - **MACRO** is a new section for macro modules. It is empty for now.
 - **Search bar** under the header: type to filter modules in the open section.
 - Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**. Movement: **Snap Tap**. Utility: **Scaffold**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
@@ -102,7 +102,7 @@ While two opposite keys are held, only the key pressed last moves you. Release i
 | Left Right (A / D) | toggle | on | Snap tap for the A and D keys. |
 | Forward Back (W / S) | toggle | off | Snap tap for the W and S keys. |
 
-The MACRO section has no modules yet, so it shows "NO MODULES IN THIS SECTION".
+Sections with no modules show "NO MODULES IN THIS SECTION". MACRO has no modules yet.
 
 ### Combat — BlockHit
 
@@ -156,6 +156,7 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 - **Search bar**: click the box under the header and type to filter modules. Esc clears the text, Enter leaves the box. Click the X to clear.
 - **ALL** sidebar section: shows every module (header **ALL MODULES**). **ENABLED** shows the modules that are on. Both work with the search bar.
 - **MACRO** sidebar section: for macro modules. It has no modules yet and shows **NO MODULES IN THIS SECTION**.
+- **DONUT SMP** sidebar section.
 - **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
 - **UI SOUNDS** toggle in Settings > GENERAL (on by default): button click sounds for tabs, toggles, mode switches and favorites.
 - **Config profiles** in Settings > GENERAL: type a name, then SAVE or LOAD. Files live in `config/nyx/configs/<name>.json`.

@@ -1,14 +1,20 @@
 package com.nyx.client.module;
 
 /**
- * Sections shown in the click GUI sidebar. Only sections with modules are listed.
- * The Settings tab is drawn separately.
+ * Sections shown in the click GUI sidebar. The Settings tab is drawn separately.
  */
 public enum Category {
 	COMBAT("COMBAT"),
 	MOVEMENT("MOVEMENT"),
+	RENDER("RENDER"),
 	UTILITY("UTILITY"),
-	MACRO("MACRO");
+	WORLD("WORLD"),
+	INVENTORY("INVENTORY"),
+	NETWORK("NETWORK"),
+	MINIGAMES("MINIGAMES"),
+	OTHER("OTHER"),
+	MACRO("MACRO"),
+	DONUTSMP("DONUT SMP");
 
 	public final String title;
 

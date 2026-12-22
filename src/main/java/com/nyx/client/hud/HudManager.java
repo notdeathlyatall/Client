@@ -416,8 +416,13 @@ public final class HudManager {
 		return switch (c) {
 			case COMBAT -> 0xFFFF6B81;
 			case MOVEMENT -> 0xFF4ADE80;
+			case RENDER -> 0xFF60A5FA;
 			case UTILITY -> 0xFFFBBF24;
-			case MACRO -> 0xFFA78BFA;
+			case WORLD -> 0xFF34D399;
+			case INVENTORY -> 0xFFF472B6;
+			case NETWORK -> 0xFF22D3EE;
+			case MINIGAMES -> 0xFFA78BFA;
+			case MACRO -> 0xFFFB923C;
 			default -> 0xFFCBD5E1;
 		};
 	}
