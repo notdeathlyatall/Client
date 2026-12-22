@@ -66,6 +66,7 @@ public class NyxClient implements ClientModInitializer {
 			if (current == null) {
 				client.setScreen(new ClickGuiScreen());
 			} else if (current instanceof ClickGuiScreen) {
+				UiSound.close();
 				client.setScreen(null);
 			}
 		} else if (!down) {

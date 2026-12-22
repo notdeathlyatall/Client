@@ -31,7 +31,7 @@ Read it fully, then read `README.md` for the user facing docs.
 | `config/NyxConfig.java` | Config data: menu key, per-module keybinds (`moduleKeys`), option values, theme, `hudPos`, `favorites`. |
 | `config/ConfigManager.java` | Load/save `config/nyx.json`, normalize, named profiles in `config/nyx/configs/<name>.json`. |
 | `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar (sections with modules, ALL, ENABLED, FAVORITES, SETTINGS), search bar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
-| `gui/UiSound.java` | GUI click sounds. Toggle key `ui.sounds`. |
+| `gui/UiSound.java` | Custom UI sounds (hover, click, toggle, favorite, open, close, scroll, slider, type, error). Files: `assets/nyx/sounds/ui/*.ogg` + `assets/nyx/sounds.json`. Toggle key `ui.sounds`. |
 | `theme/ThemeManager.java` | Palettes (11 presets + Custom), glass, opacity, blur, HEX colors, `palette()` helper. |
 | `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map), options, positions, reset. |
 | `hud/HudEditorScreen.java` | HUD edit mode: drag, map resize, snap, resets, ESC back to HUD settings. |
@@ -68,6 +68,7 @@ export GRADLE_USER_HOME=/workspace/homes/b0ca701ebddc12b86d572193/.gradle
 
 - `net.minecraft.item.SwordItem` does not exist. Check swords by item id path: `Registries.ITEM.getId(item).getPath().endsWith("_sword")`.
 - `SoundEvents.UI_BUTTON_CLICK` is a `RegistryEntry.Reference<SoundEvent>`. Use `PositionedSoundInstance.ui(entry, pitch)`.
+- Custom sounds do not need registry entries. Use `SoundEvent.of(Identifier.of("nyx", "ui.hover"))` with `PositionedSoundInstance.ui(SoundEvent, pitch)`. The event must exist in `assets/nyx/sounds.json` and the file in `assets/nyx/sounds/<path>.ogg` (OGG Vorbis).
 - `MinecraftClient.doAttack()Z` and `doItemUse()V` are private. BlockHit hooks them with mixins. `doAttack` RETURN covers manual clicks and AutoClicker clicks.
 - `ctx.getMatrices()` is a `Matrix3x2fStack` (`pushMatrix`, `translate`, `scale`, `popMatrix`).
 - GUI textures: `ctx.drawGuiTexture(RenderPipeline, Identifier, x, y, w, h)`.
@@ -123,7 +124,7 @@ These are the open requests from the project owner. Do them in this order.
 
 - Theme presets, glass blur and opacity.
 - HUD rendering, HUD editor dragging and snapping.
-- UI sounds.
+- Custom UI sounds, hover sounds and the hover-sound coverage of every GUI element.
 - BlockHit blocking.
 - Friends and config profiles.
 - Scaffold legit mode, Conditions multi-select, block count HUD and array list values.

@@ -1,0 +1,68 @@
+{
+  "ui.hover": {
+    "subtitle": "nyx.ui.hover",
+    "sounds": [
+      "ui/hover"
+    ]
+  },
+  "ui.click": {
+    "subtitle": "nyx.ui.click",
+    "sounds": [
+      "ui/click"
+    ]
+  },
+  "ui.toggle_on": {
+    "subtitle": "nyx.ui.toggle_on",
+    "sounds": [
+      "ui/toggle_on"
+    ]
+  },
+  "ui.toggle_off": {
+    "subtitle": "nyx.ui.toggle_off",
+    "sounds": [
+      "ui/toggle_off"
+    ]
+  },
+  "ui.favorite": {
+    "subtitle": "nyx.ui.favorite",
+    "sounds": [
+      "ui/favorite"
+    ]
+  },
+  "ui.open": {
+    "subtitle": "nyx.ui.open",
+    "sounds": [
+      "ui/open"
+    ]
+  },
+  "ui.close": {
+    "subtitle": "nyx.ui.close",
+    "sounds": [
+      "ui/close"
+    ]
+  },
+  "ui.scroll": {
+    "subtitle": "nyx.ui.scroll",
+    "sounds": [
+      "ui/scroll"
+    ]
+  },
+  "ui.slider": {
+    "subtitle": "nyx.ui.slider",
+    "sounds": [
+      "ui/slider"
+    ]
+  },
+  "ui.type": {
+    "subtitle": "nyx.ui.type",
+    "sounds": [
+      "ui/type"
+    ]
+  },
+  "ui.error": {
+    "subtitle": "nyx.ui.error",
+    "sounds": [
+      "ui/error"
+    ]
+  }
+}

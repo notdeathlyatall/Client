@@ -158,7 +158,7 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 - **MACRO** sidebar section: for macro modules. It has no modules yet and shows **NO MODULES IN THIS SECTION**.
 - **DONUT SMP** sidebar section.
 - **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
-- **UI SOUNDS** toggle in Settings > GENERAL (on by default): button click sounds for tabs, toggles, mode switches and favorites.
+- **UI SOUNDS** toggle in Settings > GENERAL (on by default): custom NYX sounds for hover, click, toggle on/off, favorite, menu open/close, scroll, slider, typing and wrong input. The sound files are `assets/nyx/sounds/ui/*.ogg` and `assets/nyx/sounds.json`.
 - **Config profiles** in Settings > GENERAL: type a name, then SAVE or LOAD. Files live in `config/nyx/configs/<name>.json`.
 - **FRIENDS** settings tab: add or remove player names. Friends are ignored by BlockHit Predict. Names are saved in `config/nyx.json`.
 - Scroll wheel works on the module list and on the THEME, HUD and FRIENDS pages.

@@ -65,6 +65,8 @@ public class ClickGuiScreen extends Screen {
 	private String friendsMsg = "";
 	private final List<ThemeHit> friendsHits = new ArrayList<>();
 	private Rect friendAddRect = new Rect(0, 0, 0, 0);
+	private String lastHoverKey = "";
+	private boolean hoverReady = false;
 
 	private String hudEditKey = null;
 	private String hudEditText = "";
@@ -160,6 +162,7 @@ public class ClickGuiScreen extends Screen {
 
 	public ClickGuiScreen() {
 		super(Text.literal("NYX Click GUI"));
+		UiSound.open();
 		for (Category c : Category.values()) tabs.add(new Tab(c, "category", false, c.title));
 		tabs.add(new Tab(null, "all", false, "ALL"));
 		tabs.add(new Tab(null, "enabled", false, "ENABLED"));
@@ -176,6 +179,12 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public boolean shouldPause() {
 		return false;
+	}
+
+	@Override
+	public void close() {
+		UiSound.close();
+		super.close();
 	}
 
 	@Override
@@ -407,6 +416,81 @@ public class ClickGuiScreen extends Screen {
 		ctx.fill(0, 0, this.width, this.height, pal.backdrop);
 
 		drawWindow(ctx, mouseX, mouseY);
+		updateHover(mouseX, mouseY);
+	}
+
+	/** Id of the element under the cursor, or empty when there is none. */
+	private String hoverKeyAt(double mx, double my) {
+		if (closeRect.contains(mx, my)) return "close";
+		for (int i = 0; i < navRects.size(); i++) {
+			if (navRects.get(i).contains(mx, my)) return "nav:" + i;
+		}
+		if (showingSettings) {
+			for (ThemeHit h : settingsTabHits) {
+				if (h.r.contains(mx, my)) return "stab:" + h.arg;
+			}
+			if (settingsPage.equals("theme")) {
+				if (themeClip.contains(mx, my)) {
+					for (ThemeHit h : themeHits) {
+						if (h.r.contains(mx, my)) return "theme:" + h.kind + ":" + h.arg;
+					}
+				}
+			} else if (settingsPage.equals("hud")) {
+				if (themeClip.contains(mx, my)) {
+					for (ThemeHit h : hudHits) {
+						if (h.r.contains(mx, my)) return "hud:" + h.kind + ":" + h.arg;
+					}
+				}
+			} else if (settingsPage.equals("friends")) {
+				if (themeClip.contains(mx, my)) {
+					for (ThemeHit h : friendsHits) {
+						if (h.r.contains(mx, my)) return "fr:" + h.kind + ":" + h.arg;
+					}
+					if (friendAddRect.contains(mx, my)) return "fradd";
+				}
+			} else {
+				if (rebindRect.contains(mx, my)) return "rebind";
+				if (resetRect.contains(mx, my)) return "reset";
+				if (soundRect.contains(mx, my)) return "snd";
+				if (cfgNameRect.contains(mx, my)) return "cfgname";
+				if (cfgSaveRect.contains(mx, my)) return "cfgsave";
+				if (cfgLoadRect.contains(mx, my)) return "cfgload";
+			}
+			return "";
+		}
+		if (searchRect.contains(mx, my)) return "search";
+		if (inList(mx, my)) {
+			for (SettingRect r : settingRects) {
+				if (!r.contains(mx, my)) continue;
+				if (r.option.getType() == OptionType.MULTI) {
+					int local = (int) Math.floor(my) - r.y - 14;
+					return "opt:" + r.module.getId() + ":" + r.option.getId() + ":" + (local < 0 ? -1 : local / 18);
+				}
+				return "opt:" + r.module.getId() + ":" + r.option.getId();
+			}
+			for (KeybindRect r : keybindRects) {
+				if (r.contains(mx, my)) return "kb:" + r.module.getId();
+			}
+			for (Card c : cards) {
+				if (c.contains(mx, my)) return "card:" + c.module.getId();
+			}
+		}
+		return "";
+	}
+
+	/** Plays the hover sound when the cursor moves onto a new element. */
+	private void updateHover(double mx, double my) {
+		String key = hoverKeyAt(mx, my);
+		if (!hoverReady) {
+			hoverReady = true;
+			lastHoverKey = key;
+			return;
+		}
+		if (key.equals(lastHoverKey)) return;
+		lastHoverKey = key;
+		if (key.isEmpty()) return;
+		if (dragging != null || draggingOption != null || draggingThemeSlider != null || draggingHudSlider != null) return;
+		UiSound.hover();
 	}
 
 	private void drawWindow(DrawContext ctx, int mouseX, int mouseY) {
@@ -972,6 +1056,7 @@ public class ClickGuiScreen extends Screen {
 		}
 		if (inClip && friendAddRect.contains(mx, my)) {
 			editingFriendAdd = true;
+			UiSound.click();
 			return;
 		}
 		if (editingFriendAdd) applyFriendAdd();
@@ -985,6 +1070,7 @@ public class ClickGuiScreen extends Screen {
 			UiSound.click();
 		} else {
 			friendsMsg = "ENTER A VALID PLAYER NAME";
+			UiSound.error();
 		}
 		editingFriendAdd = false;
 	}
@@ -1191,6 +1277,7 @@ public class ClickGuiScreen extends Screen {
 			switch (h.kind) {
 				case "hudsection" -> {
 					finishHudEdit();
+					UiSound.click();
 					if (!openHudSections.remove(h.arg)) openHudSections.add(h.arg);
 				}
 				case "hudtoggle" -> {
@@ -1212,6 +1299,7 @@ public class ClickGuiScreen extends Screen {
 					finishHudEdit();
 					draggingHudSlider = h.arg;
 					setHudSliderFromMouse(h, mx);
+					UiSound.click();
 				}
 				case "hudhex" -> {
 					if (!h.arg.equals(hudEditKey)) {
@@ -1219,6 +1307,7 @@ public class ClickGuiScreen extends Screen {
 						hudEditKey = h.arg;
 						hudEditText = HudManager.text(h.arg, "");
 						themeError = null;
+						UiSound.click();
 					}
 				}
 				case "hudbtn" -> {
@@ -1228,6 +1317,7 @@ public class ClickGuiScreen extends Screen {
 						if (this.client != null) this.client.setScreen(new HudEditorScreen());
 					} else {
 						HudManager.resetAll();
+						UiSound.click();
 					}
 				}
 				case "arrval" -> {
@@ -1267,6 +1357,7 @@ public class ClickGuiScreen extends Screen {
 			String hex = txt.startsWith("#") ? txt.substring(1) : txt;
 			if (ThemeManager.parseHex(hex) == 0) {
 				themeError = "BAD HEX - USE 6 OR 8 HEX DIGITS";
+				UiSound.error();
 			} else {
 				HudManager.setText(hudEditKey, hex.toUpperCase(Locale.ROOT));
 				themeError = null;
@@ -1416,17 +1507,20 @@ public class ClickGuiScreen extends Screen {
 						editingThemeKey = h.arg;
 						editingThemeText = ThemeManager.customHex(h.arg);
 						themeError = null;
+						UiSound.click();
 					}
 				}
 				case "glass" -> {
 					finishThemeEdit();
 					ThemeManager.setCustomGlass(!ThemeManager.customGlass());
 					themeError = null;
+					UiSound.toggle(ThemeManager.customGlass());
 				}
 				case "opacity", "blur" -> {
 					finishThemeEdit();
 					draggingThemeSlider = h.kind;
 					setThemeSliderFromMouse(h, mx);
+					UiSound.click();
 				}
 				case "reset" -> {
 					finishThemeEdit();
@@ -1453,6 +1547,7 @@ public class ClickGuiScreen extends Screen {
 		if (editingThemeKey == null) return;
 		if (!ThemeManager.setCustomHex(editingThemeKey, editingThemeText)) {
 			themeError = "BAD HEX - USE 6 OR 8 HEX DIGITS";
+			UiSound.error();
 		} else {
 			themeError = null;
 		}
@@ -1541,6 +1636,7 @@ public class ClickGuiScreen extends Screen {
 						dragging = null;
 						draggingOption = null;
 						finishEditing();
+						UiSound.click();
 						return true;
 					}
 				}
@@ -1618,6 +1714,7 @@ public class ClickGuiScreen extends Screen {
 				keybindListening = null;
 				searchFocused = true;
 			}
+			UiSound.click();
 			return true;
 		}
 		searchFocused = false;
@@ -1655,14 +1752,21 @@ public class ClickGuiScreen extends Screen {
 			if (soundRect.contains(mx, my)) {
 				editingConfigName = false;
 				boolean on = !UiSound.enabled();
-				ConfigManager.get().toggles.put("ui.sounds", on);
-				ConfigManager.save();
-				if (on) UiSound.toggle(true);
+				if (on) {
+					ConfigManager.get().toggles.put("ui.sounds", true);
+					ConfigManager.save();
+					UiSound.toggle(true);
+				} else {
+					UiSound.toggle(false);
+					ConfigManager.get().toggles.put("ui.sounds", false);
+					ConfigManager.save();
+				}
 				return true;
 			}
 			if (cfgNameRect.contains(mx, my)) {
 				editingConfigName = true;
 				listening = false;
+				UiSound.click();
 				return true;
 			}
 			if (cfgSaveRect.contains(mx, my) || cfgLoadRect.contains(mx, my)) {
@@ -1671,12 +1775,15 @@ public class ClickGuiScreen extends Screen {
 					boolean ok = ConfigManager.saveProfile(cfgNameText);
 					profileMsg = ok ? "CONFIG SAVED: " + ConfigManager.sanitizeProfileName(cfgNameText) : "ENTER A CONFIG NAME";
 					if (ok) UiSound.click();
+					else UiSound.error();
 				} else {
 					boolean ok = ConfigManager.loadProfile(cfgNameText);
 					profileMsg = ok ? "CONFIG LOADED: " + ConfigManager.sanitizeProfileName(cfgNameText) : "CONFIG NOT FOUND";
 					if (ok) {
 						NyxClient.loadModules();
 						UiSound.click();
+					} else {
+						UiSound.error();
 					}
 				}
 				return true;
@@ -1684,10 +1791,12 @@ public class ClickGuiScreen extends Screen {
 			editingConfigName = false;
 			if (rebindRect.contains(mx, my)) {
 				listening = !listening;
+				UiSound.click();
 			} else if (resetRect.contains(mx, my)) {
 				listening = false;
 				ConfigManager.get().menuKey = GLFW.GLFW_KEY_RIGHT_ALT;
 				ConfigManager.save();
+				UiSound.click();
 			} else if (listening) {
 				listening = false;
 			}
@@ -1800,20 +1909,24 @@ public class ClickGuiScreen extends Screen {
 	public boolean mouseReleased(Click click) {
 		if (draggingThemeSlider != null) {
 			draggingThemeSlider = null;
+			UiSound.slider();
 			return true;
 		}
 		if (draggingHudSlider != null) {
 			draggingHudSlider = null;
+			UiSound.slider();
 			return true;
 		}
 		if (draggingOption != null) {
 			draggingOption = null;
 			NyxClient.saveAll();
+			UiSound.slider();
 			return true;
 		}
 		if (dragging != null) {
 			dragging = null;
 			NyxClient.saveAll();
+			UiSound.slider();
 			return true;
 		}
 		return super.mouseReleased(click);
@@ -1823,13 +1936,17 @@ public class ClickGuiScreen extends Screen {
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		if (showingSettings && (settingsPage.equals("theme") || settingsPage.equals("hud"))) {
 			if (themeClip.contains(mouseX, mouseY)) {
+				double before = themeScroll;
 				themeScroll = Math.max(0, Math.min(maxThemeScroll, themeScroll - verticalAmount * 16));
+				if (themeScroll != before) UiSound.scroll();
 				return true;
 			}
 			return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 		}
 		if (!showingSettings && inList(mouseX, mouseY)) {
+			double before = scroll;
 			scroll = Math.max(0, Math.min(maxScroll, scroll - verticalAmount * 18));
+			if (scroll != before) UiSound.scroll();
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
@@ -1850,7 +1967,10 @@ public class ClickGuiScreen extends Screen {
 			boolean printable = cp >= 32 && cp != 127 && input.isValidChar();
 			if (printable) {
 				String ch = new String(Character.toChars(cp));
-				if (searchText.length() < 32) searchText += ch;
+				if (searchText.length() < 32) {
+					searchText += ch;
+					UiSound.type();
+				}
 			}
 			return true;
 		}
@@ -1859,21 +1979,35 @@ public class ClickGuiScreen extends Screen {
 			boolean letter = (cp >= 'a' && cp <= 'z') || (cp >= 'A' && cp <= 'Z') || (cp >= '0' && cp <= '9');
 			boolean extra = cp == '_' || (editingConfigName && cp == '-');
 			if (letter || extra) {
-				if (editingConfigName && cfgNameText.length() < 20) cfgNameText += (char) cp;
-				if (editingFriendAdd && friendAddText.length() < 16) friendAddText += (char) cp;
+				boolean added = false;
+				if (editingConfigName && cfgNameText.length() < 20) {
+					cfgNameText += (char) cp;
+					added = true;
+				}
+				if (editingFriendAdd && friendAddText.length() < 16) {
+					friendAddText += (char) cp;
+					added = true;
+				}
+				if (added) UiSound.type();
 			}
 			return true;
 		}
 		if (hudEditKey != null) {
 			int cp = input.codepoint();
 			boolean ok = (cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'f') || (cp >= 'A' && cp <= 'F') || cp == '#';
-			if (ok && hudEditText.length() < 9) hudEditText += (char) cp;
+			if (ok && hudEditText.length() < 9) {
+				hudEditText += (char) cp;
+				UiSound.type();
+			}
 			return true;
 		}
 		if (editingThemeKey != null) {
 			int cp = input.codepoint();
 			boolean ok = (cp >= '0' && cp <= '9') || (cp >= 'a' && cp <= 'f') || (cp >= 'A' && cp <= 'F') || cp == '#';
-			if (ok && editingThemeText.length() < 9) editingThemeText += (char) cp;
+			if (ok && editingThemeText.length() < 9) {
+				editingThemeText += (char) cp;
+				UiSound.type();
+			}
 			return true;
 		}
 		if (editingOption != null) {
@@ -1886,9 +2020,11 @@ public class ClickGuiScreen extends Screen {
 					if (ch.charAt(0) >= '0' && ch.charAt(0) <= '9'
 							&& editingOption.getText().length() < 3) {
 						editingOption.setText(editingOption.getText() + ch);
+						UiSound.type();
 					}
 				} else if (editingOption.getText().length() < 200) {
 					editingOption.setText(editingOption.getText() + ch);
+					UiSound.type();
 				}
 			}
 			return true;
@@ -1930,6 +2066,7 @@ public class ClickGuiScreen extends Screen {
 			ConfigManager.setModuleKey(keybindListening.getId(), code);
 			keybindListening = null;
 			NyxClient.suppressKeyUntilRelease();
+			UiSound.click();
 			return true;
 		}
 		if (editingConfigName || editingFriendAdd) {
@@ -2020,6 +2157,7 @@ public class ClickGuiScreen extends Screen {
 			ConfigManager.save();
 			listening = false;
 			NyxClient.suppressKeyUntilRelease();
+			UiSound.click();
 			return true;
 		}
 		return super.keyPressed(input);

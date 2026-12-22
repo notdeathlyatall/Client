@@ -5,13 +5,30 @@ import com.nyx.client.config.ConfigManager;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Identifier;
 
 /**
- * Small UI sounds. Controlled by the "UI SOUNDS" toggle in Settings > GENERAL.
+ * Custom NYX UI sounds. Files are in assets/nyx/sounds/ui/*.ogg and listed in
+ * assets/nyx/sounds.json. Controlled by the "UI SOUNDS" toggle in Settings > GENERAL.
  */
 public final class UiSound {
+	private static final SoundEvent HOVER = event("ui.hover");
+	private static final SoundEvent CLICK = event("ui.click");
+	private static final SoundEvent TOGGLE_ON = event("ui.toggle_on");
+	private static final SoundEvent TOGGLE_OFF = event("ui.toggle_off");
+	private static final SoundEvent FAVORITE = event("ui.favorite");
+	private static final SoundEvent OPEN = event("ui.open");
+	private static final SoundEvent CLOSE = event("ui.close");
+	private static final SoundEvent SCROLL = event("ui.scroll");
+	private static final SoundEvent SLIDER = event("ui.slider");
+	private static final SoundEvent TYPE = event("ui.type");
+	private static final SoundEvent ERROR = event("ui.error");
+
 	private UiSound() {
+	}
+
+	private static SoundEvent event(String path) {
+		return SoundEvent.of(Identifier.of("nyx", path));
 	}
 
 	public static boolean enabled() {
@@ -19,20 +36,57 @@ public final class UiSound {
 		return v == null || v;
 	}
 
+	/** Soft blip when the cursor moves onto an element. */
+	public static void hover() {
+		play(HOVER, 1.0f);
+	}
+
+	/** Element click. */
 	public static void click() {
-		play(SoundEvents.UI_BUTTON_CLICK, 1.0f);
+		play(CLICK, 1.0f);
 	}
 
+	/** Rising tone when something turns on, falling tone when it turns off. */
 	public static void toggle(boolean on) {
-		play(SoundEvents.UI_BUTTON_CLICK, on ? 1.35f : 0.8f);
+		play(on ? TOGGLE_ON : TOGGLE_OFF, 1.0f);
 	}
 
+	/** Three-note sparkle for favorites. */
 	public static void favorite() {
-		play(SoundEvents.UI_BUTTON_CLICK, 1.7f);
-		play(SoundEvents.UI_BUTTON_CLICK, 2.0f);
+		play(FAVORITE, 1.0f);
 	}
 
-	private static void play(net.minecraft.registry.entry.RegistryEntry<SoundEvent> event, float pitch) {
+	/** Rising sweep when a NYX screen opens. */
+	public static void open() {
+		play(OPEN, 1.0f);
+	}
+
+	/** Falling sweep when a NYX screen closes. */
+	public static void close() {
+		play(CLOSE, 1.0f);
+	}
+
+	/** Tiny tick for scrolling. */
+	public static void scroll() {
+		play(SCROLL, 1.0f);
+	}
+
+	/** Tick when a slider is released. */
+	public static void slider() {
+		play(SLIDER, 1.0f);
+	}
+
+	/** Quiet key tick for text input. */
+	public static void type() {
+		play(TYPE, 1.0f);
+	}
+
+	/** Low double pulse for wrong input. */
+	public static void error() {
+		play(ERROR, 1.0f);
+	}
+
+	private static void play(SoundEvent event, float pitch) {
 		if (!enabled()) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc == null || mc.player == null) return;

@@ -4,6 +4,7 @@ import org.lwjgl.glfw.GLFW;
 
 import com.nyx.client.config.ConfigManager;
 import com.nyx.client.gui.ClickGuiScreen;
+import com.nyx.client.gui.UiSound;
 import com.nyx.client.theme.ThemeManager;
 
 import net.minecraft.client.gui.Click;
@@ -23,9 +24,12 @@ public class HudEditorScreen extends Screen {
 	private double grabDX = 0, grabDY = 0;
 	private int guideX = -1, guideY = -1;
 	private final java.util.List<int[]> headerHits = new java.util.ArrayList<>();
+	private String lastHoverKey = "";
+	private boolean hoverReady = false;
 
 	public HudEditorScreen() {
 		super(Text.literal("NYX HUD Editor"));
+		UiSound.open();
 	}
 
 	@Override
@@ -108,6 +112,30 @@ public class HudEditorScreen extends Screen {
 		ctx.fill(gx + 1, 3, gx + gw - 1, 17, snap ? pal.primaryDim : pal.panel2);
 		ctx.drawText(textRenderer, gridLabel, gx + 5, 6, hoverGrid ? pal.white : pal.text, false);
 		headerHits.add(new int[] { gx, 2, gw, 16 });
+		updateHover(mouseX, mouseY);
+	}
+
+	/** Id of the element under the cursor, or empty when there is none. */
+	private String hoverKeyAt(double mx, double my) {
+		for (int i = 0; i < headerHits.size(); i++) {
+			int[] h = headerHits.get(i);
+			if (mx >= h[0] && mx < h[0] + h[2] && my >= h[1] && my < h[1] + h[3]) return "head:" + i;
+		}
+		int idx = topElementAt(mx, my);
+		return idx < 0 ? "" : "el:" + HudManager.ELEMENTS[idx];
+	}
+
+	private void updateHover(double mx, double my) {
+		String key = hoverKeyAt(mx, my);
+		if (!hoverReady) {
+			hoverReady = true;
+			lastHoverKey = key;
+			return;
+		}
+		if (key.equals(lastHoverKey)) return;
+		lastHoverKey = key;
+		if (key.isEmpty() || dragElement != null) return;
+		UiSound.hover();
 	}
 
 	// Center snap target: the editor clamps positions against the screen center alignment.
@@ -121,7 +149,9 @@ public class HudEditorScreen extends Screen {
 		double mx = click.x(), my = click.y();
 		for (int[] h : headerHits) {
 			if (mx >= h[0] && mx < h[0] + h[2] && my >= h[1] && my < h[1] + h[3]) {
-				HudManager.setBool("hud.editor.snap", !HudManager.bool("hud.editor.snap", true));
+				boolean on = !HudManager.bool("hud.editor.snap", true);
+				HudManager.setBool("hud.editor.snap", on);
+				UiSound.toggle(on);
 				return true;
 			}
 		}
@@ -130,6 +160,7 @@ public class HudEditorScreen extends Screen {
 		String el = HudManager.ELEMENTS[idx];
 		if (click.button() == 1) {
 			HudManager.resetElement(el);
+			UiSound.click();
 			return true;
 		}
 		if (click.button() != 0) return true;
@@ -137,12 +168,14 @@ public class HudEditorScreen extends Screen {
 		if (el.equals("map") && mx >= b[0] + b[2] - 9 && my >= b[1] + b[3] - 9) {
 			dragElement = el;
 			resizing = true;
+			UiSound.click();
 			return true;
 		}
 		dragElement = el;
 		resizing = false;
 		grabDX = mx - b[0];
 		grabDY = my - b[1];
+		UiSound.click();
 		return true;
 	}
 
@@ -193,6 +226,7 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(Click click) {
+		if (dragElement != null) UiSound.slider();
 		dragElement = null;
 		resizing = false;
 		ConfigManager.save();
@@ -207,15 +241,19 @@ public class HudEditorScreen extends Screen {
 		}
 		int key = input.key();
 		if (key == GLFW.GLFW_KEY_G) {
-			HudManager.setBool("hud.editor.snap", !HudManager.bool("hud.editor.snap", true));
+			boolean on = !HudManager.bool("hud.editor.snap", true);
+			HudManager.setBool("hud.editor.snap", on);
+			UiSound.toggle(on);
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_R) {
 			HudManager.resetAll();
+			UiSound.click();
 			return true;
 		}
 		if (key == GLFW.GLFW_KEY_F5) {
 			HudManager.reloadMap(this.client);
+			UiSound.click();
 			return true;
 		}
 		return super.keyPressed(input);
