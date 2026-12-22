@@ -8,7 +8,7 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 - Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other, Macro, Donut SMP**, plus **ALL**, **ENABLED** and **FAVORITES**.
 - **MACRO** is a new section for macro modules. It is empty for now.
 - **Search bar** under the header: type to filter modules in the open section.
-- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**. Movement: **Snap Tap**. Utility: **Scaffold**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
+- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**. Utility: **Scaffold**, **AutoMace**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Hard pixel edges and Minecraft's pixel font. No blur, no smooth effects.
 - Config is saved to `config/nyx.json` (keybind and module values).
@@ -150,6 +150,62 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 | Limit to Items | toggle | off | Only attacks while you hold a listed item. Empty list = any item in hand. |
 | Limit Items List | text | empty | Items Triggerbot attacks with. Same format as the AimAssist list above. |
 
+### Combat — HitFlick
+
+Flicks your view off the target and back during an attack to alter the knockback angle. Works for manual clicks and for clicks from AutoClicker or Triggerbot, because all clicks go through the vanilla attack. The flick turns the view by the Angle when the attack starts. On a hit the view stays at the flick angle for about one tick, then returns. On a failed attack the view returns at once.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Target Players | toggle | on | Treat players as valid targets. |
+| Target Mobs | toggle | on | Treat hostile mobs as valid targets. |
+| Target Animals | toggle | off | Treat peaceful animals as valid targets. |
+| Ignore Invisible | toggle | on | Ignore invisible targets. |
+| Ignore Naked | toggle | off | Ignore targets with no armor. |
+| Ignore Behind Walls | toggle | on | Ignore targets you cannot see. |
+| Angle | slider 0–360 deg | 90 deg | Flick direction: 0 = no offset, 90 = right, 180 = toward the target, 270 = left. |
+| Chance | slider 0–100 % | 100 % | Chance that HitFlick starts on a valid attack. |
+| Flick Delay | slider 0–1000 ms | 100 ms | Minimum delay between HitFlick attempts. |
+| Randomize Offset | toggle | off | Randomizes the Angle for each flick. |
+| Randomize Offset | slider 0–180 deg | 10 deg | Max angle range around Angle. 10 means Angle plus or minus 5 degrees. Shown when Randomize Offset is on. |
+| Strafe Invert | toggle | off | Flips the flick side when you strafe toward that side. |
+| Select Hits | toggle | off | Only starts a flick when the target is vulnerable (not in damage immunity and not blocking). |
+| Blink | toggle | off | Holds outgoing packets during the flick and sends them when the attack is sent. |
+| Limit to Items | toggle | off | Only flicks while you hold a listed item. Empty list = any item in hand. |
+| Limit Items List | text | empty | Items HitFlick works with. Same format as the AimAssist list above. |
+
+### Utility — AutoMace
+
+Selects and swaps to an appropriate mace when attacking. While you fall for a mace smash it can aim at the nearest valid target, attack automatically, swap Elytra for a chestplate and counter shields. It needs a mace in your hotbar. Hotbar swaps change your selected slot. Armor swaps use normal inventory clicks on your own inventory, one click per tick. Attacks are normal left-button clicks through the vanilla mouse handler.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Target Players | toggle | on | Treat players as valid targets. |
+| Target Mobs | toggle | on | Treat hostile mobs as valid targets. |
+| Target Animals | toggle | off | Treat peaceful animals as valid targets. |
+| Ignore Invisible | toggle | on | Ignore invisible targets. |
+| Ignore Naked | toggle | off | Ignore targets with no armor. |
+| Ignore Behind Walls | toggle | on | Ignore targets you cannot see. |
+| Aim | toggle | off | Aims at the nearest valid target while you fall for a smash. |
+| Silent Aim | toggle | off | Turns your view only for the attack and puts it back after about two ticks. Your camera does not stay on the target. Shown when Aim is on. |
+| Aim Range | slider 1–6 m | 4.5 m | Max horizontal distance at which AutoMace looks for a target. |
+| Attack | toggle | on | Attacks a valid mace target automatically while you fall. |
+| Extra Delay | slider -10–10 t | 0 t | Extra delay after the attack cooldown. Negative values attack early. A valid mace smash skips the cooldown and this delay. |
+| Auto Unequip Elytra | toggle | off | Swaps your Elytra for a chestplate when diving at a target, so the fall counts as a mace smash. |
+| Re-equip Elytra | toggle | on | Puts the Elytra back on after the smash. Shown when Auto Unequip Elytra is on. |
+| Smash Only | toggle | off | Only swaps to a mace when the fall will count as a smash attack. |
+| Minimum Fall Distance | slider 0–10 m | 1.5 m | Minimum distance you must fall before AutoMace activates. |
+| Mace Selection | MANUAL / AUTO | MANUAL | MANUAL: uses a Density or Breach mace from Mace Type. AUTO: picks the best mace for your fall distance and the target's armor. |
+| Mace Type | DENSITY / BREACH | DENSITY | Mace to use when Mace Selection is MANUAL. |
+| Counter Shields | toggle | off | Counters players who block with a shield. |
+| Stun Slam | toggle | on | Hits with an axe to break the shield, then follows with a mace hit. Needs an axe in your hotbar. |
+| Stun Slam Chance | slider 0–100 % | 50 % | Chance that the stun slam starts on a shielded target. |
+| Stun Slam Delay | slider 0–20 t | 3 t | Delay in ticks between the axe hit and the mace hit. |
+| Shield Drain | toggle | off | Repeatedly hits the shield with the mace while you fall. |
+| Shield Drain CPS | slider 1–20 | 5 | How many times per second the shield is hit. |
+| Notifications | toggle | on | Shows a notification when a smash or stun slam fails. |
+| Limit to Items | toggle | off | Only works while you hold a listed item. Empty list = any item in hand. |
+| Limit Items List | text | empty | Items AutoMace works with. Same format as the AimAssist list above. |
+
 ### Other GUI additions
 
 - **Module keybinds**: right-click a module card to open its settings. The **KEYBIND** row is at the bottom of the card. Click it, then press a key to bind. Click it again or press Esc to cancel on the binding screen. Right-click the row or press Backspace/Delete while listening to clear it. Bound keys turn the module on and off in game. Keybinds save in `config/nyx.json` under `moduleKeys`.
@@ -158,7 +214,8 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 - **MACRO** sidebar section: for macro modules. It has no modules yet and shows **NO MODULES IN THIS SECTION**.
 - **DONUT SMP** sidebar section.
 - **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
-- **UI SOUNDS** toggle in Settings > GENERAL (on by default): custom NYX sounds for hover, click, toggle on/off, favorite, menu open/close, scroll, slider, typing and wrong input. The sound files are `assets/nyx/sounds/ui/*.ogg` and `assets/nyx/sounds.json`.
+- **UI SOUNDS** toggle in Settings > GENERAL (on by default): custom NYX sounds for hover, click, toggle on/off, favorite, menu open/close, scroll, slider, typing, wrong input and notifications. The sound files are `assets/nyx/sounds/ui/*.ogg` and `assets/nyx/sounds.json`.
+- **Notifications**: NYX shows a HUD notification card with the custom notify chime. Notifications appear for module on/off (click or keybind), config save/load, friend add/remove, wrong input and AutoMace smash or stun slam failures. Settings are in **Settings > HUD > NOTIFICATIONS**: show, show time in seconds, notification sound, background, border and title color HEX. All notices play the notify sound when the notification sound is on and UI SOUNDS is on. The `NOTIFICATIONS` HUD element can be moved in the HUD editor.
 - **Config profiles** in Settings > GENERAL: type a name, then SAVE or LOAD. Files live in `config/nyx/configs/<name>.json`.
 - **FRIENDS** settings tab: add or remove player names. Friends are ignored by BlockHit Predict. Names are saved in `config/nyx.json`.
 - Scroll wheel works on the module list and on the THEME, HUD and FRIENDS pages.
@@ -179,9 +236,9 @@ Open **Settings** in the sidebar, then the **THEME** tab. Every change applies l
 Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 
 - **HUD ENABLED**, **GLOBAL SCALE**, **GLOBAL OPACITY**, **ELEMENT SPACING**.
-- Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, per-module values, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color), **BLOCK COUNT** (show, background, border, HEX color).
-- **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`). Triggerbot has no array list value.
-- **HUD EDITOR** button opens grid edit mode: drag any element on the grid, drag the map corner handle to resize, right click an element to reset its position, click **GRID SNAP** in the header or press **G** to toggle snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
+- Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, per-module values, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color), **BLOCK COUNT** (show, background, border, HEX color), **NOTIFICATIONS** (show, show time in seconds, notification sound, background, border, title HEX color).
+- **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`). Triggerbot has no array list value. HitFlick and AutoMace have no array list value yet (waiting for the owner's choice).
+- **HUD EDITOR** button opens grid edit mode: drag any element on the grid (including NOTIFICATIONS), drag the map corner handle to resize, right click an element to reset its position, click **GRID SNAP** in the header or press **G** to toggle snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
 - FPS comes from Minecraft's own FPS counter. Ping comes from the server player list entry; singleplayer shows `--` and a missing connection shows `N/A`.
 - **Donut SMP region map**: NYX ships no map data and no invented position. Put your own map image at `config/nyx/donut_map.png` (use the Donut SMP map image you are allowed to use). Without that file the widget shows `NO MAP IMAGE`. The player marker is drawn only when the map is loaded and you set real world bounds in config text `hud.map.cal` as `minX,maxX,minZ,maxZ` for the image; nothing is drawn without that calibration.
 

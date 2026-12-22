@@ -16,6 +16,7 @@ import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
 import com.nyx.client.module.Option;
 import com.nyx.client.module.OptionType;
+import com.nyx.client.notify.NotificationManager;
 import com.nyx.client.theme.ThemeManager;
 import com.nyx.client.hud.HudEditorScreen;
 import com.nyx.client.hud.HudManager;
@@ -86,6 +87,7 @@ public class ClickGuiScreen extends Screen {
 		HUD_SLIDERS.put("hud.map.size", new double[] { 60, 240, 4 });
 		HUD_SLIDERS.put("hud.map.zoom", new double[] { 0.5, 4.0, 0.1 });
 		HUD_SLIDERS.put("hud.map.opacity", new double[] { 20, 100, 1 });
+		HUD_SLIDERS.put("hud.notifications.duration", new double[] { 1, 10, 1 });
 	}
 
 
@@ -1047,6 +1049,7 @@ public class ClickGuiScreen extends Screen {
 				FriendsManager.remove(h.arg);
 				friendsMsg = "REMOVED: " + h.arg.toUpperCase(Locale.ROOT);
 				UiSound.click();
+				NotificationManager.info("FRIENDS", "REMOVED " + h.arg.toUpperCase(Locale.ROOT));
 				return;
 			}
 			if (h.kind.equals("fadd")) {
@@ -1068,9 +1071,11 @@ public class ClickGuiScreen extends Screen {
 			friendsMsg = "ADDED: " + n.toUpperCase(Locale.ROOT);
 			friendAddText = "";
 			UiSound.click();
+			NotificationManager.success("FRIENDS", "ADDED " + n.toUpperCase(Locale.ROOT));
 		} else {
 			friendsMsg = "ENTER A VALID PLAYER NAME";
 			UiSound.error();
+			NotificationManager.error("FRIENDS", "ENTER A PLAYER NAME");
 		}
 		editingFriendAdd = false;
 	}
@@ -1262,6 +1267,17 @@ public class ClickGuiScreen extends Screen {
 			y = hudToggle(ctx, "hud.blockcount.border", "BORDER", sx, y, sw, mouseX, mouseY);
 			y = hudHex(ctx, "hud.blockcount.color", "TEXT COLOR (HEX)", sx, y, sw, mouseX, mouseY);
 			ctx.drawText(textRenderer, "BLOCK COUNT: GENERAL > BLOCK COUNT IN SCAFFOLD", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
+			y += 16;
+		}
+		y = hudSection(ctx, "notifications", "NOTIFICATIONS", sx, y, sw, mouseX, mouseY);
+		if (openHudSections.contains("notifications")) {
+			y = hudToggle(ctx, "hud.notifications.show", "SHOW NOTIFICATIONS", sx, y, sw, mouseX, mouseY);
+			y = hudSlider(ctx, "hud.notifications.duration", "SHOW TIME (SECONDS)", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.notifications.sound", "NOTIFICATION SOUND", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.notifications.bg", "BACKGROUND", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.notifications.border", "BORDER", sx, y, sw, mouseX, mouseY);
+			y = hudHex(ctx, "hud.notifications.color", "TITLE COLOR (HEX, EMPTY = AUTO)", sx, y, sw, mouseX, mouseY);
+			ctx.drawText(textRenderer, "MODULE ON/OFF, CONFIGS, FRIENDS AND ALERTS SHOW HERE", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
 			y += 16;
 		}
 		ctx.disableScissor();
@@ -1774,16 +1790,23 @@ public class ClickGuiScreen extends Screen {
 				if (cfgSaveRect.contains(mx, my)) {
 					boolean ok = ConfigManager.saveProfile(cfgNameText);
 					profileMsg = ok ? "CONFIG SAVED: " + ConfigManager.sanitizeProfileName(cfgNameText) : "ENTER A CONFIG NAME";
-					if (ok) UiSound.click();
-					else UiSound.error();
+					if (ok) {
+						UiSound.click();
+						NotificationManager.success("CONFIG", "SAVED " + ConfigManager.sanitizeProfileName(cfgNameText));
+					} else {
+						UiSound.error();
+						NotificationManager.error("CONFIG", "ENTER A CONFIG NAME");
+					}
 				} else {
 					boolean ok = ConfigManager.loadProfile(cfgNameText);
 					profileMsg = ok ? "CONFIG LOADED: " + ConfigManager.sanitizeProfileName(cfgNameText) : "CONFIG NOT FOUND";
 					if (ok) {
 						NyxClient.loadModules();
 						UiSound.click();
+						NotificationManager.success("CONFIG", "LOADED " + ConfigManager.sanitizeProfileName(cfgNameText));
 					} else {
 						UiSound.error();
+						NotificationManager.error("CONFIG", "NOT FOUND");
 					}
 				}
 				return true;
@@ -1848,6 +1871,7 @@ public class ClickGuiScreen extends Screen {
 					case TOGGLE -> {
 						m.toggle();
 						UiSound.toggle(m.isEnabled());
+						NotificationManager.moduleToggle(m);
 						NyxClient.saveAll();
 					}
 					case MODE -> {

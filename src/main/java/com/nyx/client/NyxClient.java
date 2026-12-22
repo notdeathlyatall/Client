@@ -14,6 +14,7 @@ import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
 import com.nyx.client.module.Option;
 import com.nyx.client.module.OptionType;
+import com.nyx.client.notify.NotificationManager;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -89,6 +90,7 @@ public class NyxClient implements ClientModInitializer {
 				m.toggle();
 				saveAll();
 				UiSound.toggle(m.isEnabled());
+				NotificationManager.moduleToggle(m);
 			}
 		}
 	}

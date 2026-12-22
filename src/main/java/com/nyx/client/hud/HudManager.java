@@ -17,6 +17,7 @@ import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
 import com.nyx.client.module.Scaffold;
+import com.nyx.client.notify.NotificationManager;
 import com.nyx.client.theme.ThemeManager;
 
 import net.fabricmc.loader.api.FabricLoader;
@@ -34,11 +35,11 @@ import net.minecraft.util.Identifier;
  * All state lives in the existing config maps (toggles/sliders/modes/texts/hudPos).
  */
 public final class HudManager {
-	public static final String[] ELEMENTS = { "fps", "ping", "arraylist", "map", "blockcount" };
-	public static final String[] ELEMENT_NAMES = { "FPS", "PING", "ARRAY LIST", "DONUT SMP MAP", "BLOCK COUNT" };
+	public static final String[] ELEMENTS = { "fps", "ping", "arraylist", "map", "blockcount", "notifications" };
+	public static final String[] ELEMENT_NAMES = { "FPS", "PING", "ARRAY LIST", "DONUT SMP MAP", "BLOCK COUNT", "NOTIFICATIONS" };
 
 	/** Live bounds of each element, index matches ELEMENTS. Editor and hit tests use them. */
-	public static final int[][] BOUNDS = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
+	public static final int[][] BOUNDS = { { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } };
 
 	private static final Map<String, Integer> TEXT_WIDTH_CACHE = new HashMap<>();
 
@@ -102,6 +103,10 @@ public final class HudManager {
 		DEF_BOOL.put("hud.blockcount.show", true);
 		DEF_BOOL.put("hud.blockcount.bg", true);
 		DEF_BOOL.put("hud.blockcount.border", true);
+		DEF_BOOL.put("hud.notifications.show", true);
+		DEF_BOOL.put("hud.notifications.bg", true);
+		DEF_BOOL.put("hud.notifications.border", true);
+		DEF_BOOL.put("hud.notifications.sound", true);
 		DEF_BOOL.put("hud.editor.snap", true);
 	}
 
@@ -230,6 +235,7 @@ public final class HudManager {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc == null || mc.player == null || mc.world == null) return;
 		if (mc.options != null && mc.options.hudHidden) return;
+		if (!(mc.currentScreen instanceof HudEditorScreen)) NotificationManager.renderHud(ctx, mc);
 		if (!hudEnabled()) return;
 		if (mc.currentScreen instanceof HudEditorScreen) return;
 		renderAll(ctx, mc);
@@ -765,7 +771,7 @@ public final class HudManager {
 		setBounds(4, x, y, w, h);
 	}
 
-	private static void setBounds(int i, int x, int y, int w, int h) {
+	public static void setBounds(int i, int x, int y, int w, int h) {
 		BOUNDS[i][0] = x;
 		BOUNDS[i][1] = y;
 		BOUNDS[i][2] = w;

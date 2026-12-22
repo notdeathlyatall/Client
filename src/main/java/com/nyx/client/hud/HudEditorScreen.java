@@ -5,6 +5,7 @@ import org.lwjgl.glfw.GLFW;
 import com.nyx.client.config.ConfigManager;
 import com.nyx.client.gui.ClickGuiScreen;
 import com.nyx.client.gui.UiSound;
+import com.nyx.client.notify.NotificationManager;
 import com.nyx.client.theme.ThemeManager;
 
 import net.minecraft.client.gui.Click;
@@ -52,6 +53,7 @@ public class HudEditorScreen extends Screen {
 		for (int gy = 0; gy < height; gy += grid) ctx.fill(0, gy, width, gy + 1, 0x14FFFFFF);
 
 		HudManager.renderAll(ctx, this.client);
+		NotificationManager.renderHud(ctx, this.client);
 
 		boolean snap = HudManager.bool("hud.editor.snap", true);
 		guideX = -1;

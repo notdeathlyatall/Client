@@ -64,5 +64,11 @@
     "sounds": [
       "ui/error"
     ]
+  },
+  "ui.notify": {
+    "subtitle": "nyx.ui.notify",
+    "sounds": [
+      "ui/notify"
+    ]
   }
 }

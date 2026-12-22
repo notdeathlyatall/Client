@@ -23,6 +23,7 @@ public final class UiSound {
 	private static final SoundEvent SLIDER = event("ui.slider");
 	private static final SoundEvent TYPE = event("ui.type");
 	private static final SoundEvent ERROR = event("ui.error");
+	private static final SoundEvent NOTIFY = event("ui.notify");
 
 	private UiSound() {
 	}
@@ -84,6 +85,11 @@ public final class UiSound {
 	/** Low double pulse for wrong input. */
 	public static void error() {
 		play(ERROR, 1.0f);
+	}
+
+	/** Rising notification chime for NYX notifications. */
+	public static void notifySound() {
+		play(NOTIFY, 1.0f);
 	}
 
 	private static void play(SoundEvent event, float pitch) {

@@ -31,16 +31,18 @@ Read it fully, then read `README.md` for the user facing docs.
 | `config/NyxConfig.java` | Config data: menu key, per-module keybinds (`moduleKeys`), option values, theme, `hudPos`, `favorites`. |
 | `config/ConfigManager.java` | Load/save `config/nyx.json`, normalize, named profiles in `config/nyx/configs/<name>.json`. |
 | `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar (sections with modules, ALL, ENABLED, FAVORITES, SETTINGS), search bar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
-| `gui/UiSound.java` | Custom UI sounds (hover, click, toggle, favorite, open, close, scroll, slider, type, error). Files: `assets/nyx/sounds/ui/*.ogg` + `assets/nyx/sounds.json`. Toggle key `ui.sounds`. |
+| `gui/UiSound.java` | Custom UI sounds (hover, click, toggle, favorite, open, close, scroll, slider, type, error, notify). Files: `assets/nyx/sounds/ui/*.ogg` + `assets/nyx/sounds.json`. Toggle key `ui.sounds`. |
+| `notify/NotificationManager.java` | Notification cards on the HUD (slide in, fade out), notify sound, helpers `info/success/error/warn/moduleToggle`. Settings `hud.notifications.*`. |
 | `theme/ThemeManager.java` | Palettes (11 presets + Custom), glass, opacity, blur, HEX colors, `palette()` helper. |
 | `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map), options, positions, reset. |
 | `hud/HudEditorScreen.java` | HUD edit mode: drag, map resize, snap, resets, ESC back to HUD settings. |
 | `module/Modules.java` | Module list and every option. Module ids are constants here. |
 | `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text, multi-select). |
-| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `Triggerbot.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Triggerbot clicks on hover over a valid target. Scaffold manages sneaking at edges and the block count HUD. |
+| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `Triggerbot.java`, `HitFlick.java`, `AutoMace.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Triggerbot clicks on hover over a valid target. HitFlick turns the view during an attack and Blink holds packets. AutoMace selects and swaps maces, aims, attacks, swaps Elytra and counters shields. Scaffold manages sneaking at edges and the block count HUD. |
+| `module/Blink.java` | Short packet hold for HitFlick Blink; queue and flush only, no invented packets. Mixin: `mixin/ClientConnectionMixin.java`. |
 | `module/Category.java` | Sidebar sections: COMBAT, MOVEMENT, RENDER, UTILITY, WORLD, INVENTORY, NETWORK, MINIGAMES, OTHER, MACRO (currently empty), DONUTSMP. |
 | `friends/FriendsManager.java` | Friends list in config text `friends.list`. |
-| `mixin/*` | Mouse accessor, key binding snap tap, client frame/attack/use hooks for BlockHit. |
+| `mixin/*` | Mouse accessor, key binding snap tap, client frame/attack/use hooks for BlockHit, HitFlick and AutoMace, and `ClientConnectionMixin` for Blink packet holding. |
 
 ## Build and check
 
@@ -77,6 +79,10 @@ export GRADLE_USER_HOME=/workspace/homes/b0ca701ebddc12b86d572193/.gradle
 - The Donut SMP map image is loaded from `config/nyx/donut_map.png` as texture `nyx:donut_map`. No map data ships with the mod. The player marker needs config text `hud.map.cal` = `minX,maxX,minZ,maxZ`.
 - BlockHit "Lag" only extends the block hold time. It is not real network lag. Do not describe it as packet lag.
 - Module keybinds live in config map `moduleKeys` (module id to GLFW key code). `NyxClient.handleModuleKeys` polls the bound keys each client tick and toggles the module on press edge only when no screen is open and the window is focused. The KEYBIND row is drawn at the bottom of every expanded module card in `ClickGuiScreen`.
+- `LivingEntity.isGliding()` / `stopGliding()` replaced the old fall-flying names. Mace smash check: in air, not climbing, not in water, not gliding, `fallDistance > 1.5`.
+- Mace item id ends with `mace` (1.21.11 has `mace`). Mace enchants: read `EnchantmentHelper.getEnchantments(stack).getEnchantmentEntries()` and match `getIdAsString()` ending in `:density` / `:breach`. Chestplates end with `_chestplate`, Elytra id is `elytra`.
+- Armor swaps for AutoMace use `client.interactionManager.clickSlot(player.playerScreenHandler.syncId, slot, hotbar, SlotActionType.SWAP, player)`. Chest armor slot in the player handler is 6. Main inventory indices 9..35 map to handler slots 9..35; hotbar 0..8 maps to handler slots 36..44. Send at most one click per tick (revision check on the server), so AutoMace queues swap steps.
+- Blink holds packets in `ClientConnection.send(Packet, ChannelFutureListener, boolean)`. Flush with `connection.send(packet, listener)` while a flushing flag skips the hold.
 - AutoClicker generated clicks use `Mouse.onMouseButton` press/release pairs. Vanilla queues each press in `KeyBinding` and the client tick processes all of them with `doAttack()` / `doItemUse()` loops, so more than one click per tick works. `MinecraftClientMixin` clears the vanilla attack cooldown for each generated attack. Do not add a one-click-per-tick cap; the CPS range is 1 to 150.
 
 ## Instructions: what to do next
@@ -112,7 +118,7 @@ These are the open requests from the project owner. Do them in this order.
 ## Array list values and Scaffold
 
 - Modules can add named live values with `Module.value(id, label, supplier)` (for example `auto_clicker` has `cps`). Chosen values save in config text `hud.arraylist.values.<moduleId>` as comma separated value ids. Several values show as `value1, value2` after the module name.
-- Current array list values (owner's choices): AimAssist `strength` = the Smoothness value; AutoClicker `cps` = live CPS, `left_cps` and `right_cps` = min-max range like `10-20`; BlockHit `chance` = Chance with `%`; Scaffold `blocks` = block count, `mode` = `LEGIT`; Snap Tap `active` = `ACTIVE` or `INACTIVE`; Triggerbot = **nothing** (owner chose nothing).
+- Current array list values (owner's choices): AimAssist `strength` = the Smoothness value; AutoClicker `cps` = live CPS, `left_cps` and `right_cps` = min-max range like `10-20`; BlockHit `chance` = Chance with `%`; Scaffold `blocks` = block count, `mode` = `LEGIT`; Snap Tap `active` = `ACTIVE` or `INACTIVE`; Triggerbot = **nothing** (owner chose nothing); HitFlick and AutoMace = **waiting for the owner's choice** (ask before adding, currently nothing).
 - **When you build a new module, always ask the owner what the array list must show for it (value and format, or nothing), then write the answer here.** Do not add a value on your own.
 - Sidebar sections come from `Category`. All sections stay listed even when they have no modules (they show `NO MODULES IN THIS SECTION`). `MACRO` is a new section, currently empty. Do not remove a section or add a new one without the owner asking.
 - Triggerbot is a Combat module. It attacks via a real left-button press/release through `MouseAccessor` like AutoClicker. Options: Target Settings group, Randomization (NORMAL / EXTRA+), Extra Delay (-10..10 ticks, negative = early), Mouse Over Delay (ticks), Require Mouse Down, Ignore Activation Click, Air Crits, Shield Check, Select First Hit (`PlayerEntity#getLastAttacker`), Target Miss Chance, Early Hit Chance, Limit to Items + list. A valid mace smash (mace in hand, in air, fall distance > 1.5) skips cooldown and extra delay. BlockHit and Triggerbot hooks use the same `MinecraftClientMixin` frame hook; Triggerbot needs no extra mixin.
@@ -125,6 +131,8 @@ These are the open requests from the project owner. Do them in this order.
 - Theme presets, glass blur and opacity.
 - HUD rendering, HUD editor dragging and snapping.
 - Custom UI sounds, hover sounds and the hover-sound coverage of every GUI element.
+- Notifications (cards, sound, settings, HUD editor element) for module on/off, config, friends and errors.
+- HitFlick (flick angle, chance, delay, randomize, strafe invert, select hits, Blink) and AutoMace (mace selection, aim, attack, Elytra swap, shield counters, failure notifications). Both keep their `[INCOMPLETE]` roadmap tag until the owner asks to remove it.
 - BlockHit blocking.
 - Friends and config profiles.
 - Scaffold legit mode, Conditions multi-select, block count HUD and array list values.

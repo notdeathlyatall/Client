@@ -26,6 +26,7 @@ Right clicker is **not** a separate module. Right click is the **Right Click** o
 - Aim Assist
 - Block Hit
 - Auto Clicker
+- [INCOMPLETE] HitFlick
 - [INCOMPLETE] Auto Shieldbreak
 - [INCOMPLETE] S-Tap
 - [INCOMPLETE] Look Drain

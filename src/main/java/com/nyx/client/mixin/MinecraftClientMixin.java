@@ -2,6 +2,8 @@ package com.nyx.client.mixin;
 
 import com.nyx.client.module.AimAssist;
 import com.nyx.client.module.AutoClicker;
+import com.nyx.client.module.AutoMace;
+import com.nyx.client.module.HitFlick;
 import com.nyx.client.module.BlockHit;
 import com.nyx.client.module.Scaffold;
 import com.nyx.client.module.SnapTap;
@@ -32,12 +34,16 @@ public abstract class MinecraftClientMixin {
 		Scaffold.onFrame(client);
 		SnapTap.onFrame(client);
 		Triggerbot.onFrame(client);
+		AutoMace.onFrame(client);
+		HitFlick.onFrame(client);
 	}
 
 	@Inject(method = "doAttack()Z", at = @At("RETURN"))
 	private void nyx$afterAttack(CallbackInfoReturnable<Boolean> cir) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		HitFlick.afterAttack(client, cir.getReturnValueZ());
 		if (cir.getReturnValueZ()) {
-			BlockHit.onAttack(MinecraftClient.getInstance());
+			BlockHit.onAttack(client);
 		}
 	}
 
@@ -55,5 +61,6 @@ public abstract class MinecraftClientMixin {
 			// penalty vanilla applies after a swing that hit nothing.
 			((MinecraftClientAccessor) (Object) this).nyx$setAttackCooldown(0);
 		}
+		HitFlick.beforeAttack(MinecraftClient.getInstance());
 	}
 }

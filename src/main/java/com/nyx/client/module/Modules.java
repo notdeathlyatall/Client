@@ -13,6 +13,8 @@ public final class Modules {
 	public static final String SNAP_TAP = "snap_tap";
 	public static final String BLOCK_HIT = "block_hit";
 	public static final String TRIGGERBOT = "triggerbot";
+	public static final String HIT_FLICK = "hit_flick";
+	public static final String AUTO_MACE = "auto_mace";
 	public static final String SCAFFOLD = "scaffold";
 
 	private static final List<Module> ALL = new ArrayList<>();
@@ -99,6 +101,54 @@ public final class Modules {
 				.option(Option.slider("early_hit_chance", "Early Hit Chance", "Chance to attack earlier than the cooldown is ready.", 0, 100, 5, 0, "%"))
 				.option(Option.toggle("limit_items", "Limit to Items", "Only attacks while you hold a listed item. Empty list = any item in hand."))
 				.option(Option.text("limit_items_list", "Limit Items List", "Items Triggerbot attacks with. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>.")));
+
+		// COMBAT
+		ALL.add(Module.toggle(HIT_FLICK, "HitFlick", "Flicks off and back onto a target during an attack to alter the knockback angle.", Category.COMBAT)
+				.option(Option.toggle("target_players", "Target Players", "Treat players as valid targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("target_mobs", "Target Mobs", "Treat hostile mobs as valid targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("target_animals", "Target Animals", "Treat peaceful animals as valid targets.").group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_invisible", "Ignore Invisible", "Ignore invisible targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_naked", "Ignore Naked", "Ignore targets with no armor.").group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_behind_walls", "Ignore Behind Walls", "Ignore targets you cannot see.", true).group("TARGET SETTINGS"))
+				.option(Option.slider("angle", "Angle", "Flick direction in degrees. 0 = no offset, 90 = right, 180 = toward the target, 270 = left.", 0, 360, 5, 90, " deg"))
+				.option(Option.slider("chance", "Chance", "Chance that HitFlick starts on a valid attack.", 0, 100, 5, 100, "%"))
+				.option(Option.slider("flick_delay", "Flick Delay", "Minimum delay between HitFlick attempts.", 0, 1000, 50, 100, "ms"))
+				.option(Option.toggle("randomize_offset", "Randomize Offset", "Randomizes the Angle for each flick."))
+				.option(Option.slider("randomize_offset_range", "Randomize Offset", "Max angle range around Angle. 10 = Angle plus or minus 5 degrees.", 0, 180, 5, 10, " deg").showWhen("randomize_offset", "ON"))
+				.option(Option.toggle("strafe_invert", "Strafe Invert", "Flips the flick side when you strafe toward that side."))
+				.option(Option.toggle("select_hits", "Select Hits", "Only starts a flick when the target is vulnerable."))
+				.option(Option.toggle("blink", "Blink", "Holds outgoing packets during the flick and sends them when the attack is sent."))
+				.option(Option.toggle("limit_items", "Limit to Items", "Only flicks while you hold a listed item. Empty list = any item in hand."))
+				.option(Option.text("limit_items_list", "Limit Items List", "Items HitFlick works with. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>.")));
+
+		// UTILITY
+		ALL.add(Module.toggle(AUTO_MACE, "AutoMace", "Selects and swaps to an appropriate mace when attacking, aims and attacks during a smash, and counters shields.", Category.UTILITY)
+				.option(Option.toggle("target_players", "Target Players", "Treat players as valid targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("target_mobs", "Target Mobs", "Treat hostile mobs as valid targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("target_animals", "Target Animals", "Treat peaceful animals as valid targets.").group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_invisible", "Ignore Invisible", "Ignore invisible targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_naked", "Ignore Naked", "Ignore targets with no armor.").group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_behind_walls", "Ignore Behind Walls", "Ignore targets you cannot see.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("aim", "Aim", "Aims at the nearest valid target while you are falling for a smash attack."))
+				.option(Option.toggle("silent_aim", "Silent Aim", "Turns your view only for the attack and puts it back after. Your camera does not stay on the target.").showWhen("aim", "ON"))
+				.option(Option.slider("aim_range", "Aim Range", "Max horizontal distance at which AutoMace looks for a target.", 1.0, 6.0, 0.5, 4.5, "m"))
+				.option(Option.toggle("attack", "Attack", "Attacks a valid mace target automatically while you are falling.", true))
+				.option(Option.slider("extra_delay", "Extra Delay", "Extra delay after the attack cooldown, in ticks. Negative values attack early.", -10, 10, 1, 0, "t"))
+				.option(Option.toggle("auto_unequip_elytra", "Auto Unequip Elytra", "Swaps your Elytra for a chestplate when diving at a target, so the fall counts as a mace smash."))
+				.option(Option.toggle("re_equip_elytra", "Re-equip Elytra", "Puts the Elytra back on after the smash.", true).showWhen("auto_unequip_elytra", "ON"))
+				.option(Option.toggle("smash_only", "Smash Only", "Only swaps to a mace when the fall will count as a smash attack."))
+				.option(Option.slider("min_fall_distance", "Minimum Fall Distance", "Minimum distance you must fall before AutoMace activates.", 0.0, 10.0, 0.5, 1.5, "m"))
+				.option(Option.mode("mace_selection", "Mace Selection", "MANUAL: uses the Mace Type below. AUTO: picks the best mace for your fall distance and the target's armor.", "MANUAL", "AUTO"))
+				.option(Option.mode("mace_type", "Mace Type", "Mace to use when Mace Selection is MANUAL: a Density mace or a Breach mace.", "DENSITY", "BREACH").showWhen("mace_selection", "MANUAL"))
+				.option(Option.toggle("counter_shields", "Counter Shields", "Counters players who block with a shield."))
+				.option(Option.toggle("stun_slam", "Stun Slam", "Hits with an axe to break the shield, then follows with a mace hit.", true).showWhen("counter_shields", "ON"))
+				.option(Option.slider("stun_slam_chance", "Stun Slam Chance", "Chance that the stun slam sequence starts on a shielded target.", 0, 100, 5, 50, "%").showWhen("counter_shields", "ON"))
+				.option(Option.slider("stun_slam_delay", "Stun Slam Delay", "Delay in ticks between the axe hit and the mace hit.", 0, 20, 1, 3, "t").showWhen("counter_shields", "ON"))
+				.option(Option.toggle("shield_drain", "Shield Drain", "Repeatedly hits the shield with the mace while you fall to wear it down.").showWhen("counter_shields", "ON"))
+				.option(Option.slider("shield_drain_cps", "Shield Drain CPS", "How many times per second the shield is hit.", 1, 20, 1, 5, "").showWhen("counter_shields", "ON"))
+				.option(Option.toggle("notifications", "Notifications", "Shows a notification when a smash or stun slam fails.", true))
+				.option(Option.toggle("limit_items", "Limit to Items", "Only works while you hold a listed item. Empty list = any item in hand."))
+				.option(Option.text("limit_items_list", "Limit Items List", "Items AutoMace works with. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>.")));
 
 		// MOVEMENT
 		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)
