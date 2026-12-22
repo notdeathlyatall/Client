@@ -41,15 +41,9 @@ public abstract class MinecraftClientMixin {
 
 	@Inject(method = "doItemUse()V", at = @At("HEAD"), cancellable = true)
 	private void nyx$beforeItemUse(CallbackInfo ci) {
-		Scaffold.onItemUsePre(MinecraftClient.getInstance());
 		if (BlockHit.cancelManualUse()) {
 			ci.cancel();
 		}
-	}
-
-	@Inject(method = "doItemUse()V", at = @At("RETURN"))
-	private void nyx$afterItemUse(CallbackInfo ci) {
-		Scaffold.onItemUsePost(MinecraftClient.getInstance());
 	}
 
 	@Inject(method = "doAttack()Z", at = @At("HEAD"))

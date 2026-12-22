@@ -210,6 +210,7 @@ public class ClickGuiScreen extends Screen {
 			case SLIDER -> 26;
 			case MODE -> 20;
 			case TEXT, NUMBER -> 34;
+			case MULTI -> 14 + 18 * Math.max(1, o.getChoices() == null ? 0 : o.getChoices().length);
 		};
 	}
 
@@ -747,6 +748,21 @@ public class ClickGuiScreen extends Screen {
 				if (editing) shown = shown + "_";
 				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
 						(empty && !editing) ? pal.primaryDim : pal.text, false);
+			}
+			case MULTI -> {
+				ctx.drawText(textRenderer, o.getName(), x + 2, y + 2, pal.muted, false);
+				String[] choices = o.getChoices();
+				if (choices == null) break;
+				for (int i = 0; i < choices.length; i++) {
+					int ry = y + 14 + i * 18;
+					boolean on = o.isChoiceSelected(choices[i]);
+					boolean rowHover = hover && mouseY >= ry && mouseY < ry + 18;
+					ctx.drawText(textRenderer, choices[i], x + 6, ry + 5, on ? pal.text : pal.muted, false);
+					int bx = x + w - 12, by = ry + 4;
+					ctx.fill(bx - 1, by - 1, bx + 10, by + 10, on ? pal.accent : (rowHover ? pal.hover : pal.line));
+					ctx.fill(bx, by, bx + 9, by + 9, on ? pal.primary : pal.off);
+					if (on) ctx.fill(bx + 2, by + 2, bx + 7, by + 7, pal.accent);
+				}
 			}
 		}
 	}
@@ -1692,6 +1708,18 @@ public class ClickGuiScreen extends Screen {
 						o.cycleMode();
 						UiSound.click();
 						NyxClient.saveAll();
+					}
+					case MULTI -> {
+						String[] choices = o.getChoices();
+						int local = (int) Math.floor(my) - r.y - 14;
+						if (choices != null && local >= 0) {
+							int idx = local / 18;
+							if (idx >= 0 && idx < choices.length) {
+								o.toggleChoice(choices[idx]);
+								UiSound.toggle(o.isChoiceSelected(choices[idx]));
+								NyxClient.saveAll();
+							}
+						}
 					}
 					case SLIDER -> {
 						draggingOption = o;

@@ -35,7 +35,7 @@ Read it fully, then read `README.md` for the user facing docs.
 | `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map), options, positions, reset. |
 | `hud/HudEditorScreen.java` | HUD edit mode: drag, map resize, snap, resets, ESC back to HUD settings. |
 | `module/Modules.java` | Module list and every option. Module ids are constants here. |
-| `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text). |
+| `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text, multi-select). |
 | `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Scaffold manages sneaking at edges and the block count HUD. |
 | `friends/FriendsManager.java` | Friends list in config text `friends.list`. |
 | `mixin/*` | Mouse accessor, key binding snap tap, client frame/attack/use hooks for BlockHit. |
@@ -109,8 +109,9 @@ These are the open requests from the project owner. Do them in this order.
 ## Array list values and Scaffold
 
 - Modules can add named live values with `Module.value(id, label, supplier)` (for example `auto_clicker` has `cps`). Chosen values save in config text `hud.arraylist.values.<moduleId>` as comma separated value ids. Several values show as `value1, value2` after the module name.
-- Option groups use `Option.group(name)` and mode visibility uses `Option.showWhen(optionId, values)`. `ClickGuiScreen` skips hidden options in layout and draw.
-- Scaffold is a Utility module with mode-specific groups, pitch check, block count HUD (`hud.blockcount.*`) and sneak assist through `KeyBindingMixin` (`Scaffold.isSneakForced`).
+- Option groups use `Option.group(name)` and option visibility uses `Option.showWhen(optionId, values)`. `ClickGuiScreen` skips hidden options in layout and draw.
+- `Option.multi(id, name, description, defaultChoices, choices...)` is a multi-select option. Selected choices are saved as a comma list in config text (`texts` map) like TEXT and NUMBER.
+- Scaffold has one mode: legit (same behavior as LiquidBounce Eagle). It sneaks near block edges in all directions. It never places blocks and does not track block placement. Settings: Edge Distance Min/Max (random value after each sneak), Conditional, Conditions multi-select (Left, Right, Forwards, Backwards, HoldingBlocks, OnGround, Sneak), Pitch Min/Max, Block Count HUD (`hud.blockcount.*`). Sneak is forced through `KeyBindingMixin` (`Scaffold.isSneakForced`).
 
 ## Status of things not yet checked in game
 
@@ -119,5 +120,5 @@ These are the open requests from the project owner. Do them in this order.
 - UI sounds.
 - BlockHit blocking.
 - Friends and config profiles.
-- Scaffold modes, block count HUD and array list values.
+- Scaffold legit mode, Conditions multi-select, block count HUD and array list values.
 - All of these compile and build. None of them has been seen in a running game.

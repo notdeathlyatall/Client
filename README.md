@@ -78,22 +78,19 @@ Both buttons can run up to the selected CPS, from 1 to 150. Left clicks are not 
 
 ### Utility — Scaffold
 
-Assists with bridging techniques. The module never places blocks; it manages the sneak key at block edges. It needs a placeable block in your hand.
+Scaffold has one mode: legit. It sneaks for you when you get close to the edge of a block, in all directions, so you do not fall off. It never places blocks. Use it when you build bridges by hand.
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
-| Mode | mode | LEGIT | LEGIT: auto sneak at edges while moving backwards. GODBRIDGE: auto sneak for diagonal bridging after manual blocks. TELLYBRIDGE: auto sneak at edges while jumping backwards. |
-| Pitch Check | toggle | on | Only works when you look down at least the Pitch Angle. |
-| Pitch Angle | slider 0–90 deg | 60 deg | Minimum downward look angle. Straight down = 90. Shown when Pitch Check is on. |
+| Edge Distance Min | slider 0.01–1.3 | 0.4 | Smallest distance to the edge before Scaffold sneaks. Smaller lets you go further out. |
+| Edge Distance Max | slider 0.01–1.3 | 0.6 | Largest distance to the edge before Scaffold sneaks. |
+| Conditional | toggle | on | Only sneaks when the conditions below are true. Off = sneak at every edge. |
+| Conditions | multi-select | OnGround | All selected conditions must be true: Left, Right, Forwards, Backwards (direction keys), HoldingBlocks (a block in your hand), OnGround (standing on the ground), Sneak (only while you hold sneak, and then stops sneaking away from the edge). Shown when Conditional is on. |
+| Pitch Min | slider -90–90 deg | -90 deg | Only sneaks while you look within the Pitch range. Straight down = 90, straight up = -90. Shown when Conditional is on. |
+| Pitch Max | slider -90–90 deg | 90 deg | Top of the pitch range. |
 | Block Count | toggle | on | Show the block count HUD at the center of the screen. |
-| Sneak Delay | slider 0–20 t | 2 t | LEGIT: ticks to stay sneaking after a block placement. |
-| Require Sneak | toggle | off | LEGIT: only works while you hold the sneak key yourself. |
-| Prevent Double Shift | toggle | on | LEGIT: keeps one sneak state for both blocks of a diagonal step. |
-| Activation Blocks | slider 0–20 | 2 | GODBRIDGE / TELLYBRIDGE: manual blocks needed before assist starts. |
-| Require Right Click | toggle | on | TELLYBRIDGE: only works while you hold right click and the back key. |
-| Y Increase | slider 0–5 m | 1 m | TELLYBRIDGE: max upward movement from the start height. |
 
-Only the settings of the selected mode are shown. The Block Count HUD counts placeable blocks in your inventory and off hand. It shows in HUD settings as **BLOCK COUNT** and can be moved in the HUD editor.
+Scaffold picks a new random edge distance from the Min..Max range after each sneak. The Block Count HUD counts placeable blocks in your inventory and off hand. It shows in HUD settings as **BLOCK COUNT** and can be moved in the HUD editor.
 
 ### Movement — Snap Tap
 

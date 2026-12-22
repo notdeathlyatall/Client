@@ -1,49 +1,42 @@
 package com.nyx.client.module;
 
+import java.util.Random;
+
 import com.nyx.client.mixin.KeyBindingAccessor;
 
-import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Scaffold: helps bridging by managing the sneak key at block edges.
+ * Scaffold (legit): sneaks for you when you get close to the edge of a block.
+ * It works in all directions and never places blocks.
  *
- * LEGIT      - auto sneaks near edges while moving backwards. No auto placing.
- * GODBRIDGE  - auto sneaks near edges for diagonal bridging after manual blocks.
- * TELLYBRIDGE- auto sneaks near edges while jumping backwards after manual blocks.
- *
- * The module never places blocks. The sneak key is forced by KeyBindingMixin, so
- * the game sees normal sneaking. Every counter resets when bridging ends, the
- * module turns off, the world changes or the player changes.
+ * The sneak key is forced by KeyBindingMixin, so the game sees normal sneaking.
+ * The edge distance is picked at random from the Edge Distance Min..Max range
+ * after each sneak. Conditions (direction keys, holding blocks, on ground,
+ * holding sneak) and the pitch range can limit when it works.
  */
 public final class Scaffold {
+	private static final Random RANDOM = new Random();
+
 	private static boolean forceSneak = false;
 	private static Object lastWorld = null;
 	private static ClientPlayerEntity lastPlayer = null;
 
-	// Placement tracking (survival: stack count drops; creative: block state changes)
-	private static boolean trackedUse = false;
-	private static int preUseBlocks = 0;
-	private static BlockPos preTargetPos = null;
-	private static BlockState preTargetState = null;
-	private static BlockPos prePlacePos = null;
-	private static BlockState prePlaceState = null;
-
-	// Mode state
-	private static long sneakUntilTick = 0;
-	private static int manualPlaces = 0;
-	private static boolean assistance = false;
-	private static boolean hasStartY = false;
-	private static double startY = 0;
+	// Current random edge distance and sneak state
+	private static float currentEdgeDistance = -1f;
+	private static double lastEdgeMin = Double.NaN;
+	private static double lastEdgeMax = Double.NaN;
+	private static boolean wasSneaking = false;
+	private static boolean sneakCaptured = false;
 
 	private Scaffold() {
 	}
@@ -53,33 +46,34 @@ public final class Scaffold {
 		Module m = Modules.get(Modules.SCAFFOLD);
 		if (m == null || !m.isEnabled() || client == null
 				|| client.player == null || client.world == null
-				|| client.interactionManager == null || client.options == null
+				|| client.options == null
 				|| client.currentScreen != null || client.getOverlay() != null
 				|| !client.isWindowFocused()) {
-			reset(client, m);
+			reset();
 			return;
 		}
 		ClientPlayerEntity p = client.player;
 		if (client.world != lastWorld || p != lastPlayer) {
-			resetState();
+			reset();
 			lastWorld = client.world;
 			lastPlayer = p;
+			rollEdgeDistance(m);
 		}
 
-		boolean holdingBlock = isPlaceable(p.getMainHandStack());
-		boolean pitchOk = !bool(m, "pitch_check") || p.getPitch() >= num(m, "pitch_threshold");
-		if (!holdingBlock || !pitchOk) {
-			forceSneak = false;
-			clearBridging();
-			return;
+		// Pick a new random edge distance when the range changes.
+		double emin = num(m, "edge_distance_min");
+		double emax = num(m, "edge_distance_max");
+		if (emin != lastEdgeMin || emax != lastEdgeMax) {
+			lastEdgeMin = emin;
+			lastEdgeMax = emax;
+			rollEdgeDistance(m);
 		}
 
+		boolean originalSneak = physicalDown(client, client.options.sneakKey);
+		boolean forward = client.options.forwardKey.isPressed();
 		boolean back = client.options.backKey.isPressed();
 		boolean left = client.options.leftKey.isPressed();
 		boolean right = client.options.rightKey.isPressed();
-		boolean forward = client.options.forwardKey.isPressed();
-		boolean sneakHeld = physicalDown(client, client.options.sneakKey);
-		boolean rcHeld = physicalDown(client, client.options.useKey);
 
 		// Movement direction on the XZ plane from the pressed keys and yaw.
 		float yaw = (float) Math.toRadians(p.getYaw());
@@ -95,130 +89,30 @@ public final class Scaffold {
 			dx /= len;
 			dz /= len;
 		}
-		boolean nearEdge = len > 0 && nearEdge(client, p, dx, dz);
 
-		String mode = mode(m, "mode");
-		long tick = p.age;
+		boolean conditionsMet = conditionsMet(m, client, p, forward, back, left, right, originalSneak);
+		boolean active = conditionsMet && !p.getAbilities().flying && len > 0
+				&& closeToEdge(client, p, dx, dz, currentEdgeDistance);
 
-		if (mode.equals("GODBRIDGE")) {
-			boolean bridging = back && len > 0;
-			if (!bridging) {
-				manualPlaces = 0;
-				assistance = false;
-				forceSneak = false;
-				return;
-			}
-			int need = (int) Math.round(num(m, "god_activation_blocks"));
-			if (manualPlaces >= need) assistance = true;
-			forceSneak = assistance && nearEdge;
-			return;
-		}
-
-		if (mode.equals("TELLYBRIDGE")) {
-			boolean bridging = back && len > 0;
-			if (!bridging) {
-				manualPlaces = 0;
-				assistance = false;
-				hasStartY = false;
-				forceSneak = false;
-				return;
-			}
-			if (!hasStartY) {
-				hasStartY = true;
-				startY = p.getY();
-			}
-			int need = (int) Math.round(num(m, "telly_activation_blocks"));
-			if (manualPlaces >= need) assistance = true;
-			boolean rcOk = !bool(m, "telly_require_right_click") || (rcHeld && back);
-			boolean yOk = p.getY() - startY <= num(m, "telly_y_increase") + 0.001;
-			forceSneak = assistance && rcOk && yOk && nearEdge && p.isOnGround();
-			return;
-		}
-
-		// LEGIT: manage sneaking while moving backwards. No automatic block placement.
-		boolean bridging = back && nearEdge;
-		boolean canWork = !bool(m, "require_sneak") || sneakHeld;
-		if (!canWork) {
-			forceSneak = false;
-			sneakUntilTick = 0;
-			return;
-		}
-		if (bridging) {
-			forceSneak = true;
-		} else if (tick < sneakUntilTick) {
-			forceSneak = true;
+		boolean controlsSneak = controlsSneak(m);
+		if (!controlsSneak) {
+			sneakCaptured = false;
 		} else {
-			forceSneak = false;
+			if (!sneakCaptured && active && originalSneak) sneakCaptured = true;
+			if (sneakCaptured && !originalSneak) sneakCaptured = false;
 		}
-	}
 
-	/** Called at the start of MinecraftClient.doItemUse. */
-	public static void onItemUsePre(MinecraftClient client) {
-		trackedUse = false;
-		Module m = Modules.get(Modules.SCAFFOLD);
-		if (m == null || !m.isEnabled() || client == null || client.player == null || client.world == null) return;
-		if (!isPlaceable(client.player.getMainHandStack())) return;
-		trackedUse = true;
-		preUseBlocks = countPlaceable(client.player);
-		preTargetPos = null;
-		preTargetState = null;
-		prePlacePos = null;
-		prePlaceState = null;
-		if (client.crosshairTarget instanceof BlockHitResult hit) {
-			preTargetPos = hit.getBlockPos().toImmutable();
-			preTargetState = client.world.getBlockState(preTargetPos);
-			prePlacePos = preTargetPos.offset(hit.getSide()).toImmutable();
-			prePlaceState = client.world.getBlockState(prePlacePos);
-		}
-	}
+		boolean override = conditionsMet && controlsSneak && (active || sneakCaptured);
+		boolean sneaking = override ? active : (originalSneak || active);
+		forceSneak = sneaking;
 
-	/** Called at the end of MinecraftClient.doItemUse. */
-	public static void onItemUsePost(MinecraftClient client) {
-		if (!trackedUse) return;
-		trackedUse = false;
-		Module m = Modules.get(Modules.SCAFFOLD);
-		if (m == null || !m.isEnabled() || client == null || client.player == null || client.world == null
-				|| client.options == null) return;
-		boolean placed = countPlaceable(client.player) < preUseBlocks;
-		if (!placed && preTargetPos != null) {
-			placed = client.world.getBlockState(preTargetPos) != preTargetState;
+		// Pick a new random edge distance after each sneak cycle.
+		if (sneaking) {
+			wasSneaking = true;
+		} else if (wasSneaking) {
+			wasSneaking = false;
+			rollEdgeDistance(m);
 		}
-		if (!placed && prePlacePos != null) {
-			BlockState now = client.world.getBlockState(prePlacePos);
-			placed = now != prePlaceState && !now.isAir();
-		}
-		if (placed) handlePlacement(client, m);
-	}
-
-	private static void handlePlacement(MinecraftClient client, Module m) {
-		ClientPlayerEntity p = client.player;
-		if (p == null) return;
-		boolean back = client.options.backKey.isPressed();
-		boolean left = client.options.leftKey.isPressed();
-		boolean right = client.options.rightKey.isPressed();
-		boolean diagonal = back && (left || right);
-		if (!back) return;
-		String mode = mode(m, "mode");
-		long tick = p.age;
-
-		if (mode.equals("GODBRIDGE")) {
-			if (!assistance) manualPlaces++;
-			return;
-		}
-		if (mode.equals("TELLYBRIDGE")) {
-			if (!assistance) manualPlaces++;
-			return;
-		}
-		// LEGIT: stay sneaking for Sneak Delay ticks after the placement.
-		if (bool(m, "require_sneak") && !physicalDown(client, client.options.sneakKey)) return;
-		int delay = (int) Math.round(num(m, "sneak_delay"));
-		long until = tick + delay;
-		if (bool(m, "prevent_double_shift") && diagonal) {
-			// Keep one sneak state for both blocks of the diagonal step.
-			until = Math.max(until, tick + delay + 3);
-		}
-		sneakUntilTick = Math.max(sneakUntilTick, until);
-		forceSneak = true;
 	}
 
 	/** True while the sneak binding must report as pressed because Scaffold forces it. */
@@ -274,13 +168,86 @@ public final class Scaffold {
 		return stack != null && !stack.isEmpty() && stack.getItem() instanceof BlockItem;
 	}
 
-	private static boolean nearEdge(MinecraftClient client, ClientPlayerEntity p, double dx, double dz) {
-		if (!p.isOnGround()) return false;
-		if (client.world == null) return false;
-		double tx = p.getX() + dx * 0.45;
-		double tz = p.getZ() + dz * 0.45;
-		BlockPos ahead = BlockPos.ofFloored(tx, p.getY() - 0.6, tz);
-		return client.world.getBlockState(ahead).getCollisionShape(client.world, ahead).isEmpty();
+	private static boolean controlsSneak(Module m) {
+		if (!bool(m, "conditional")) return false;
+		Option o = m.getOption("conditions");
+		return o != null && o.isChoiceSelected("Sneak");
+	}
+
+	private static boolean conditionsMet(Module m, MinecraftClient client, ClientPlayerEntity p,
+			boolean forward, boolean back, boolean left, boolean right, boolean sneak) {
+		if (!bool(m, "conditional")) return true;
+
+		float pitch = Math.max(-90f, Math.min(90f, p.getPitch()));
+		float pmin = (float) Math.min(num(m, "pitch_min"), num(m, "pitch_max"));
+		float pmax = (float) Math.max(num(m, "pitch_min"), num(m, "pitch_max"));
+		if (pitch < pmin || pitch > pmax) return false;
+
+		Option o = m.getOption("conditions");
+		if (o == null) return true;
+		for (String choice : o.getSelectedChoices()) {
+			switch (choice) {
+				case "Left" -> {
+					if (!left) return false;
+				}
+				case "Right" -> {
+					if (!right) return false;
+				}
+				case "Forwards" -> {
+					if (!forward) return false;
+				}
+				case "Backwards" -> {
+					if (!back) return false;
+				}
+				case "HoldingBlocks" -> {
+					if (!isPlaceable(p.getMainHandStack()) && !isPlaceable(p.getOffHandStack())) return false;
+				}
+				case "OnGround" -> {
+					if (!p.isOnGround()) return false;
+				}
+				case "Sneak" -> {
+					if (!sneak) return false;
+				}
+				default -> {
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * True when the ground ends within edgeDistance along the movement direction.
+	 * Checks points on the leading edge of the player box, spread sideways.
+	 */
+	private static boolean closeToEdge(MinecraftClient client, ClientPlayerEntity p,
+			double dx, double dz, float edgeDistance) {
+		if (!p.isOnGround() || client.world == null) return false;
+		Box box = p.getBoundingBox();
+		double halfW = (box.maxX - box.minX) / 2.0;
+		double halfD = (box.maxZ - box.minZ) / 2.0;
+		// Distance from the player center to the leading box edge, plus the edge distance.
+		double reach = Math.abs(dx) * halfW + Math.abs(dz) * halfD + edgeDistance;
+		double cx = p.getX() + dx * reach;
+		double cz = p.getZ() + dz * reach;
+		double lx = -dz, lz = dx; // sideways axis
+		double lat = Math.abs(dx) > Math.abs(dz) ? halfD : halfW;
+		double[] offsets = { -1.0, -0.5, 0.0, 0.5, 1.0 };
+		for (double t : offsets) {
+			double px = cx + lx * t * lat;
+			double pz = cz + lz * t * lat;
+			BlockPos below = BlockPos.ofFloored(px, p.getY() - 0.1, pz);
+			if (client.world.getBlockState(below).getCollisionShape(client.world, below).isEmpty()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static void rollEdgeDistance(Module m) {
+		double lo = Math.min(num(m, "edge_distance_min"), num(m, "edge_distance_max"));
+		double hi = Math.max(num(m, "edge_distance_min"), num(m, "edge_distance_max"));
+		double span = Math.max(0, hi - lo);
+		currentEdgeDistance = (float) (lo + RANDOM.nextDouble() * span);
 	}
 
 	private static boolean physicalDown(MinecraftClient client, KeyBinding binding) {
@@ -296,23 +263,15 @@ public final class Scaffold {
 		return binding.isPressed();
 	}
 
-	private static void clearBridging() {
-		manualPlaces = 0;
-		assistance = false;
-		hasStartY = false;
-		sneakUntilTick = 0;
-	}
-
-	private static void resetState() {
+	private static void reset() {
 		forceSneak = false;
-		trackedUse = false;
-		clearBridging();
-	}
-
-	private static void reset(MinecraftClient client, Module m) {
-		resetState();
+		wasSneaking = false;
+		sneakCaptured = false;
 		lastWorld = null;
 		lastPlayer = null;
+		lastEdgeMin = Double.NaN;
+		lastEdgeMax = Double.NaN;
+		currentEdgeDistance = -1f;
 	}
 
 	private static boolean bool(Module m, String id) {
@@ -323,10 +282,5 @@ public final class Scaffold {
 	private static double num(Module m, String id) {
 		Option o = m.getOption(id);
 		return o == null ? 0 : o.getValue();
-	}
-
-	private static String mode(Module m, String id) {
-		Option o = m.getOption(id);
-		return o == null ? "" : o.getMode();
 	}
 }

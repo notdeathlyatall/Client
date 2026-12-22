@@ -1,5 +1,7 @@
 package com.nyx.client.module;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -66,6 +68,11 @@ public class Option {
 
 	public static Option mode(String id, String name, String description, String... choices) {
 		return new Option(id, name, description, OptionType.MODE, 0, 0, 0, 0, "", choices, false, "");
+	}
+
+	/** A multi-select option. The default is a comma list of choice names. */
+	public static Option multi(String id, String name, String description, String defaultChoices, String... choices) {
+		return new Option(id, name, description, OptionType.MULTI, 0, 0, 0, 0, "", choices, false, defaultChoices);
 	}
 
 	public static Option text(String id, String name, String description) {
@@ -219,6 +226,31 @@ public class Option {
 			}
 		}
 		mode = choices[0];
+	}
+
+	/* ---------- multi-select ---------- */
+
+	/** Selected choices of a multi-select option. */
+	public List<String> getSelectedChoices() {
+		List<String> out = new ArrayList<>();
+		if (text == null || text.isEmpty()) return out;
+		for (String part : text.split(",")) {
+			String p = part.trim();
+			if (!p.isEmpty()) out.add(p);
+		}
+		return out;
+	}
+
+	public boolean isChoiceSelected(String choice) {
+		return choice != null && getSelectedChoices().contains(choice);
+	}
+
+	public void toggleChoice(String choice) {
+		if (choice == null) return;
+		List<String> selected = getSelectedChoices();
+		if (selected.contains(choice)) selected.remove(choice);
+		else selected.add(choice);
+		setText(String.join(",", selected));
 	}
 
 	/* ---------- text ---------- */

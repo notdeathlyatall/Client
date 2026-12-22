@@ -5,5 +5,6 @@ public enum OptionType {
 	SLIDER,
 	MODE,
 	TEXT,
-	NUMBER
+	NUMBER,
+	MULTI
 }
