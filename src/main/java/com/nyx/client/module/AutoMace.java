@@ -73,6 +73,8 @@ public final class AutoMace {
 	private static boolean smashArmed = false;
 	private static boolean smashHit = false;
 	private static long lastNotifyMillis = 0L;
+	/** Last mace attack result for the array list: "HIT", "MISS" or empty. */
+	private static String lastHitResult = "";
 
 	// Elytra swap state
 	private static boolean unequipped = false;
@@ -87,6 +89,11 @@ public final class AutoMace {
 	private static long silentRestoreNanos = 0L;
 
 	private AutoMace() {
+	}
+
+	/** Array list value: last mace smash result, HIT or MISS. */
+	public static String hitText() {
+		return lastHitResult;
 	}
 
 	/** Called once per rendered frame from the frame mixin. */
@@ -230,6 +237,7 @@ public final class AutoMace {
 				clickAttack(client);
 				lastAttackTick = tick;
 				fullSinceTick = -1L;
+				lastHitResult = "HIT";
 				if (smashReady) smashHit = true;
 			}
 			stunPhase = 0;
@@ -319,6 +327,7 @@ public final class AutoMace {
 		clickAttack(client);
 		lastAttackTick = tick;
 		fullSinceTick = -1L;
+		lastHitResult = "HIT";
 		if (smashReady) {
 			smashHit = true;
 			smashArmed = false;
@@ -343,6 +352,7 @@ public final class AutoMace {
 		stunTargetId = -1;
 		smashArmed = false;
 		smashHit = false;
+		lastHitResult = "";
 		unequipped = false;
 		unequipTick = -1L;
 		lastAttackTick = -1L;
@@ -588,6 +598,7 @@ public final class AutoMace {
 	}
 
 	private static void notifyFail(Module m, String title, String message) {
+		lastHitResult = "MISS";
 		if (!bool(m, "notifications")) return;
 		long now = System.currentTimeMillis();
 		if (now - lastNotifyMillis < 1500L) return;

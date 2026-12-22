@@ -40,6 +40,13 @@ public final class HitFlick {
 	private HitFlick() {
 	}
 
+	/** Array list value: the configured flick angle in degrees. */
+	public static String degreesText() {
+		Module m = Modules.get(Modules.HIT_FLICK);
+		if (m == null) return "";
+		return Math.round(num(m, "angle")) + "°";
+	}
+
 	/** Called before doAttack. May turn the view for the attack. */
 	public static void beforeAttack(MinecraftClient client) {
 		Module m = Modules.get(Modules.HIT_FLICK);

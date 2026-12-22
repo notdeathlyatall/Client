@@ -104,6 +104,7 @@ public final class Modules {
 
 		// COMBAT
 		ALL.add(Module.toggle(HIT_FLICK, "HitFlick", "Flicks off and back onto a target during an attack to alter the knockback angle.", Category.COMBAT)
+				.value("degrees", "DEGREES", HitFlick::degreesText)
 				.option(Option.toggle("target_players", "Target Players", "Treat players as valid targets.", true).group("TARGET SETTINGS"))
 				.option(Option.toggle("target_mobs", "Target Mobs", "Treat hostile mobs as valid targets.", true).group("TARGET SETTINGS"))
 				.option(Option.toggle("target_animals", "Target Animals", "Treat peaceful animals as valid targets.").group("TARGET SETTINGS"))
@@ -123,6 +124,7 @@ public final class Modules {
 
 		// UTILITY
 		ALL.add(Module.toggle(AUTO_MACE, "AutoMace", "Selects and swaps to an appropriate mace when attacking, aims and attacks during a smash, and counters shields.", Category.UTILITY)
+				.value("hit", "HIT", AutoMace::hitText)
 				.option(Option.toggle("target_players", "Target Players", "Treat players as valid targets.", true).group("TARGET SETTINGS"))
 				.option(Option.toggle("target_mobs", "Target Mobs", "Treat hostile mobs as valid targets.", true).group("TARGET SETTINGS"))
 				.option(Option.toggle("target_animals", "Target Animals", "Treat peaceful animals as valid targets.").group("TARGET SETTINGS"))
