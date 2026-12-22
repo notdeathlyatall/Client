@@ -50,6 +50,11 @@ public final class SnapTap {
 		return active;
 	}
 
+	/** Array list value: ACTIVE while Snap Tap runs, INACTIVE when it is paused. */
+	public static String activeText() {
+		return active ? "ACTIVE" : "INACTIVE";
+	}
+
 	/** True while this binding's key must be ignored because a newer key is held. */
 	public static boolean isBindingSuppressed(KeyBinding binding) {
 		if (!active || binding == null || suppressed.isEmpty()) {

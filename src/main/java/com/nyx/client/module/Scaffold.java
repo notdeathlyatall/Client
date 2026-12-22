@@ -140,6 +140,11 @@ public final class Scaffold {
 		return String.valueOf(countPlaceable(c.player));
 	}
 
+	/** Array list value: Scaffold mode. Scaffold has one mode: legit. */
+	public static String modeText() {
+		return "LEGIT";
+	}
+
 	/** Array list value: current placeable block count. */
 	public static String blockCountText() {
 		MinecraftClient c = MinecraftClient.getInstance();

@@ -21,6 +21,7 @@ Read it fully, then read `README.md` for the user facing docs.
 6. **Save new settings** in the existing config (`config/nyx.json`, through `NyxConfig` and `ConfigManager`). Add the key to load, save and normalize.
 7. **Update `README.md`** when you add or change a user facing option or feature.
 8. **Do not add a library** unless the project already uses it.
+9. **Ask the owner about the array list value of every new module.** Before you finish a new module, ask the owner what the array list must show for it (the value, its format, or "nothing"). Do not pick one silently. Write the answer in this file under "Array list values". The owner chose **nothing** for Triggerbot.
 
 ## Project map
 
@@ -29,14 +30,15 @@ Read it fully, then read `README.md` for the user facing docs.
 | `NyxClient.java` | Mod entry. Loads config and modules, registers the HUD render callback. |
 | `config/NyxConfig.java` | Config data: menu key, per-module keybinds (`moduleKeys`), option values, theme, `hudPos`, `favorites`. |
 | `config/ConfigManager.java` | Load/save `config/nyx.json`, normalize, named profiles in `config/nyx/configs/<name>.json`. |
-| `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar (sections, ALL, ENABLED, FAVORITES, SETTINGS), search bar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
+| `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar (sections with modules, ALL, ENABLED, FAVORITES, SETTINGS), search bar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
 | `gui/UiSound.java` | GUI click sounds. Toggle key `ui.sounds`. |
 | `theme/ThemeManager.java` | Palettes (11 presets + Custom), glass, opacity, blur, HEX colors, `palette()` helper. |
 | `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map), options, positions, reset. |
 | `hud/HudEditorScreen.java` | HUD edit mode: drag, map resize, snap, resets, ESC back to HUD settings. |
 | `module/Modules.java` | Module list and every option. Module ids are constants here. |
 | `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text, multi-select). |
-| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Scaffold manages sneaking at edges and the block count HUD. |
+| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `Triggerbot.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Triggerbot clicks on hover over a valid target. Scaffold manages sneaking at edges and the block count HUD. |
+| `module/Category.java` | Sidebar sections. Only sections with modules exist: COMBAT, MOVEMENT, UTILITY, MACRO (currently empty). |
 | `friends/FriendsManager.java` | Friends list in config text `friends.list`. |
 | `mixin/*` | Mouse accessor, key binding snap tap, client frame/attack/use hooks for BlockHit. |
 
@@ -96,7 +98,7 @@ These are the open requests from the project owner. Do them in this order.
 
 - `ROADMAP.md` is the master module roadmap. Read it before you add a module.
 - Every module in `ROADMAP.md` starts with the `[INCOMPLETE]` tag. Never remove the tag on your own. The owner must ask for it.
-- The current modules **Aim Assist, Block Hit, Scaffold, Auto Clicker, Snap Tap** are already implemented. They have no `[INCOMPLETE]` tag. Do not add the tag to them.
+- The current modules **Aim Assist, Block Hit, Triggerbot, Scaffold, Auto Clicker, Snap Tap** are already implemented. They have no `[INCOMPLETE]` tag. Do not add the tag to them.
 - Do not delete modules from `ROADMAP.md`. Do not duplicate module entries. Keep module names and categories.
 - **Do not add a Right Clicker module.** Right click is the `Right Click` option inside AutoClicker.
 - After a new module is implemented, keep its `[INCOMPLETE]` tag until the owner says to remove it.
@@ -109,6 +111,10 @@ These are the open requests from the project owner. Do them in this order.
 ## Array list values and Scaffold
 
 - Modules can add named live values with `Module.value(id, label, supplier)` (for example `auto_clicker` has `cps`). Chosen values save in config text `hud.arraylist.values.<moduleId>` as comma separated value ids. Several values show as `value1, value2` after the module name.
+- Current array list values (owner's choices): AimAssist `strength` = the Smoothness value; AutoClicker `cps` = live CPS, `left_cps` and `right_cps` = min-max range like `10-20`; BlockHit `chance` = Chance with `%`; Scaffold `blocks` = block count, `mode` = `LEGIT`; Snap Tap `active` = `ACTIVE` or `INACTIVE`; Triggerbot = **nothing** (owner chose nothing).
+- **When you build a new module, always ask the owner what the array list must show for it (value and format, or nothing), then write the answer here.** Do not add a value on your own.
+- Sidebar sections come from `Category`. Only sections with modules exist. Empty categories were removed and a `MACRO` section was added. Do not add a section without modules unless the owner asks.
+- Triggerbot is a Combat module. It attacks via a real left-button press/release through `MouseAccessor` like AutoClicker. Options: Target Settings group, Randomization (NORMAL / EXTRA+), Extra Delay (-10..10 ticks, negative = early), Mouse Over Delay (ticks), Require Mouse Down, Ignore Activation Click, Air Crits, Shield Check, Select First Hit (`PlayerEntity#getLastAttacker`), Target Miss Chance, Early Hit Chance, Limit to Items + list. A valid mace smash (mace in hand, in air, fall distance > 1.5) skips cooldown and extra delay. BlockHit and Triggerbot hooks use the same `MinecraftClientMixin` frame hook; Triggerbot needs no extra mixin.
 - Option groups use `Option.group(name)` and option visibility uses `Option.showWhen(optionId, values)`. `ClickGuiScreen` skips hidden options in layout and draw.
 - `Option.multi(id, name, description, defaultChoices, choices...)` is a multi-select option. Selected choices are saved as a comma list in config text (`texts` map) like TEXT and NUMBER.
 - Scaffold has one mode: legit (same behavior as LiquidBounce Eagle). It sneaks near block edges in all directions. It never places blocks and does not track block placement. Settings: Edge Distance Min/Max (random value after each sneak), Conditional, Conditions multi-select (Left, Right, Forwards, Backwards, HoldingBlocks, OnGround, Sneak), Pitch Min/Max, Block Count HUD (`hud.blockcount.*`). Sneak is forced through `KeyBindingMixin` (`Scaffold.isSneakForced`).
@@ -121,4 +127,5 @@ These are the open requests from the project owner. Do them in this order.
 - BlockHit blocking.
 - Friends and config profiles.
 - Scaffold legit mode, Conditions multi-select, block count HUD and array list values.
+- Triggerbot clicks, timing, target filters and the new array list values.
 - All of these compile and build. None of them has been seen in a running game.

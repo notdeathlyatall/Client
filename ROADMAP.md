@@ -13,7 +13,7 @@
 
 ### CURRENT MODULES (NO `[INCOMPLETE]` TAG)
 These modules are implemented and already exist in the client. Do not add `[INCOMPLETE]` to them:
-Aim Assist, Block Hit, Scaffold, Auto Clicker, Snap Tap.
+Aim Assist, Block Hit, Triggerbot, Scaffold, Auto Clicker, Snap Tap.
 
 ### NOTE: RIGHT CLICKER
 Right clicker is **not** a separate module. Right click is the **Right Click** option inside **AutoClicker**. Do not add a Right Clicker module.
@@ -22,7 +22,7 @@ Right clicker is **not** a separate module. Right click is the **Right Click** o
 
 # 1. COMBAT
 
-- [INCOMPLETE] Triggerbot
+- Triggerbot
 - Aim Assist
 - Block Hit
 - Auto Clicker

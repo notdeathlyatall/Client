@@ -90,6 +90,13 @@ public final class BlockHit {
 		startBlock(client, m, now);
 	}
 
+	/** Array list value: the Chance setting value. */
+	public static String chanceText() {
+		Module m = Modules.get(Modules.BLOCK_HIT);
+		if (m == null) return "";
+		return Math.round(num(m, "chance")) + "%";
+	}
+
 	/** True when the user's own right-click must be ignored (Ignore manual block option). */
 	public static boolean cancelManualUse() {
 		Module m = Modules.get(Modules.BLOCK_HIT);

@@ -5,9 +5,10 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 ## Features
 
 - Opens and closes with **Right Alt** by default. It works while you play, not only in menus.
-- Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other**, plus **ALL**, **ENABLED** and **FAVORITES**.
+- Left sidebar shows only sections that have modules: **Combat, Movement, Utility, Macro**, plus **ALL**, **ENABLED** and **FAVORITES**. Empty sections are removed.
+- **MACRO** is a new section for macro modules. It is empty for now.
 - **Search bar** under the header: type to filter modules in the open section.
-- Combat modules: **AimAssist** and **AutoClicker**, one Movement module: **Snap Tap**, with toggles, sliders, mode selectors and text lists.
+- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**. Movement: **Snap Tap**. Utility: **Scaffold**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Hard pixel edges and Minecraft's pixel font. No blur, no smooth effects.
 - Config is saved to `config/nyx.json` (keybind and module values).
@@ -101,7 +102,7 @@ While two opposite keys are held, only the key pressed last moves you. Release i
 | Left Right (A / D) | toggle | on | Snap tap for the A and D keys. |
 | Forward Back (W / S) | toggle | off | Snap tap for the W and S keys. |
 
-The other sections show "NO MODULES IN THIS SECTION".
+The MACRO section has no modules yet, so it shows "NO MODULES IN THIS SECTION".
 
 ### Combat — BlockHit
 
@@ -124,12 +125,37 @@ Automatically raises a sword block for a short moment. Works with real clicks an
 
 The block is a normal right-button press and release given to the vanilla mouse handler, so the game sends regular use-item packets.
 
+### Combat — Triggerbot
+
+Attacks for you when your crosshair is over a valid target. The click is a normal left-button press and release given to the vanilla mouse handler, so Minecraft handles reach, cooldown and packets as for a real click.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Target Players | toggle | on | Treat players as valid targets. |
+| Target Mobs | toggle | on | Treat hostile mobs as valid targets. |
+| Target Animals | toggle | off | Treat peaceful animals as valid targets. |
+| Ignore Invisible | toggle | on | Ignore invisible targets. |
+| Ignore Naked | toggle | off | Ignore targets with no armor. |
+| Ignore Behind Walls | toggle | on | Ignore targets you cannot see. |
+| Randomization | mode | NORMAL | NORMAL: uses the timing settings below. EXTRA+: adds a random wait of 0 to 2 ticks before each attack. |
+| Extra Delay | slider -10–10 t | 0 t | Extra delay after the attack cooldown. Negative values attack before the cooldown is complete. A valid mace smash skips the cooldown and this delay. |
+| Mouse Over Delay | slider 0–20 t | 0 t | How long your crosshair must stay over a valid target before attacking. |
+| Require Mouse Down | toggle | off | Only works while you hold the attack button. |
+| Ignore Activation Click | toggle | on | Ignores the click that turned Triggerbot on. |
+| Air Crits | toggle | off | In the air, attack only when the hit will be a crit (you are falling). |
+| Shield Check | toggle | on | Does not attack players who are blocking with a shield. |
+| Select First Hit | toggle | off | Waits for the opponent to hit you before you attack them. |
+| Target Miss Chance | slider 0–100 % | 0 % | Chance to attack when the attack is ready with no valid target, on purpose, so the attack misses. |
+| Early Hit Chance | slider 0–100 % | 0 % | Chance to attack earlier than the cooldown is ready. |
+| Limit to Items | toggle | off | Only attacks while you hold a listed item. Empty list = any item in hand. |
+| Limit Items List | text | empty | Items Triggerbot attacks with. Same format as the AimAssist list above. |
+
 ### Other GUI additions
 
 - **Module keybinds**: right-click a module card to open its settings. The **KEYBIND** row is at the bottom of the card. Click it, then press a key to bind. Click it again or press Esc to cancel on the binding screen. Right-click the row or press Backspace/Delete while listening to clear it. Bound keys turn the module on and off in game. Keybinds save in `config/nyx.json` under `moduleKeys`.
 - **Search bar**: click the box under the header and type to filter modules. Esc clears the text, Enter leaves the box. Click the X to clear.
 - **ALL** sidebar section: shows every module (header **ALL MODULES**). **ENABLED** shows the modules that are on. Both work with the search bar.
-- **DONUT SMP** sidebar section.
+- **MACRO** sidebar section: for macro modules. It has no modules yet and shows **NO MODULES IN THIS SECTION**.
 - **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
 - **UI SOUNDS** toggle in Settings > GENERAL (on by default): button click sounds for tabs, toggles, mode switches and favorites.
 - **Config profiles** in Settings > GENERAL: type a name, then SAVE or LOAD. Files live in `config/nyx/configs/<name>.json`.
@@ -153,7 +179,7 @@ Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 
 - **HUD ENABLED**, **GLOBAL SCALE**, **GLOBAL OPACITY**, **ELEMENT SPACING**.
 - Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, per-module values, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color), **BLOCK COUNT** (show, background, border, HEX color).
-- **ARRAY LIST VALUES**: click a module value toggle (for example `AUTOCLICKER // CPS` or `SCAFFOLD // BLOCKS`) to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`.
+- **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`). Triggerbot has no array list value.
 - **HUD EDITOR** button opens grid edit mode: drag any element on the grid, drag the map corner handle to resize, right click an element to reset its position, click **GRID SNAP** in the header or press **G** to toggle snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
 - FPS comes from Minecraft's own FPS counter. Ping comes from the server player list entry; singleplayer shows `--` and a missing connection shows `N/A`.
 - **Donut SMP region map**: NYX ships no map data and no invented position. Put your own map image at `config/nyx/donut_map.png` (use the Donut SMP map image you are allowed to use). Without that file the widget shows `NO MAP IMAGE`. The player marker is drawn only when the map is loaded and you set real world bounds in config text `hud.map.cal` as `minX,maxX,minZ,maxZ` for the image; nothing is drawn without that calibration.

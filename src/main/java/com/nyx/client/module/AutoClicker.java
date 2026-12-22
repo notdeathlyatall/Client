@@ -149,6 +149,24 @@ public final class AutoClicker {
 		return String.format(Locale.ROOT, "%.1f CPS", (double) clickTimes.size());
 	}
 
+	/** Array list value: left click CPS range, for example "10-20". */
+	public static String leftCpsText() {
+		return cpsRangeText("left_cps");
+	}
+
+	/** Array list value: right click CPS range, for example "10-20". */
+	public static String rightCpsText() {
+		return cpsRangeText("right_cps");
+	}
+
+	private static String cpsRangeText(String prefix) {
+		Module module = Modules.get(Modules.AUTO_CLICKER);
+		if (module == null) return "";
+		int low = (int) MathHelper.clamp(numOpt(module, prefix + "_min"), 1.0, 150.0);
+		int high = (int) MathHelper.clamp(numOpt(module, prefix + "_max"), low, 150.0);
+		return low + "-" + high;
+	}
+
 	private static void handleButton(MinecraftClient client, Module module, Clicker clicker,
 			boolean enabled, boolean onTarget, boolean blocked, long now) {
 		boolean held = isButtonDown(client, clicker.button);

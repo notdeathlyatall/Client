@@ -105,6 +105,13 @@ public final class AimAssist {
 		rotate(player, target, module);
 	}
 
+	/** Array list value: aim strength, the value of the Smoothness setting. */
+	public static String strengthText() {
+		Module module = Modules.get(Modules.AIM_ASSIST);
+		if (module == null) return "";
+		return String.valueOf(Math.round(num(module, "smoothness")));
+	}
+
 	/** Forgets the frame timer; the next frame eases with the nominal frame time. */
 	private static void reset() {
 		lockedTarget = null;

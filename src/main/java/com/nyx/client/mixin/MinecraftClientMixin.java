@@ -5,6 +5,7 @@ import com.nyx.client.module.AutoClicker;
 import com.nyx.client.module.BlockHit;
 import com.nyx.client.module.Scaffold;
 import com.nyx.client.module.SnapTap;
+import com.nyx.client.module.Triggerbot;
 
 import net.minecraft.client.MinecraftClient;
 
@@ -30,6 +31,7 @@ public abstract class MinecraftClientMixin {
 		BlockHit.onFrame(client);
 		Scaffold.onFrame(client);
 		SnapTap.onFrame(client);
+		Triggerbot.onFrame(client);
 	}
 
 	@Inject(method = "doAttack()Z", at = @At("RETURN"))

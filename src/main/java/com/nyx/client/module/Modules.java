@@ -12,6 +12,7 @@ public final class Modules {
 	public static final String AUTO_CLICKER = "auto_clicker";
 	public static final String SNAP_TAP = "snap_tap";
 	public static final String BLOCK_HIT = "block_hit";
+	public static final String TRIGGERBOT = "triggerbot";
 	public static final String SCAFFOLD = "scaffold";
 
 	private static final List<Module> ALL = new ArrayList<>();
@@ -19,6 +20,7 @@ public final class Modules {
 	static {
 		// COMBAT
 		ALL.add(Module.toggle(AIM_ASSIST, "AimAssist", "Moves your aim to a target.", Category.COMBAT)
+				.value("strength", "STRENGTH", AimAssist::strengthText)
 				.option(Option.mode("mode", "Mode", "AIMBOT: snaps straight onto the target. SMOOTH: eases the view towards the target and slows down as it gets close.", "SMOOTH", "AIMBOT"))
 				.option(Option.toggle("require_mouse_down", "Require Mouse Down", "Only works while you hold left mouse button. The first target stays locked until you release it."))
 				.option(Option.toggle("strafe_increase", "Strafe Increase", "Speeds up aim while you or the target strafe."))
@@ -42,6 +44,8 @@ public final class Modules {
 		ALL.add(Module.toggle(AUTO_CLICKER, "AutoClicker", "Automates clicking for you.", Category.COMBAT)
 				.setInfo(AutoClicker::infoText)
 				.value("cps", "CPS", AutoClicker::infoText)
+				.value("left_cps", "LEFT CPS", AutoClicker::leftCpsText)
+				.value("right_cps", "RIGHT CPS", AutoClicker::rightCpsText)
 				.option(Option.toggle("left_click", "Left Click", "Generates left clicks while you hold the attack button.", true))
 				.option(Option.toggle("right_click", "Right Click", "Also generates right clicks while you hold the use button."))
 				.option(Option.toggle("hold_to_click", "Hold to Click", "Only clicks while you hold down the mouse button.", true))
@@ -61,6 +65,7 @@ public final class Modules {
 
 		// COMBAT
 		ALL.add(Module.toggle(BLOCK_HIT, "BlockHit", "Blocks automatically with a sword. Works with manual clicks and AutoClicker.", Category.COMBAT)
+				.value("chance", "CHANCE", BlockHit::chanceText)
 				.option(Option.mode("mode", "Mode", "MANUAL: each attack has a chance to block hit. PREDICT: blocks before a nearby target's swing lands. AUTO: legacy mode, blocks on every attack.", "MANUAL", "PREDICT", "AUTO"))
 				.option(Option.slider("chance", "Chance", "MANUAL: chance that an attack triggers a block hit.", 0, 100, 5, 100, "%"))
 				.option(Option.slider("distance", "Distance", "Maximum distance to the target.", 1.0, 8.0, 0.5, 4.5, "m"))
@@ -74,8 +79,30 @@ public final class Modules {
 				.option(Option.toggle("require_mouse_down", "Require Mouse Down", "Only activates while right click is held."))
 				.option(Option.toggle("ignore_manual_block", "Ignore Manual Block", "Prevents your own right click from blocking, so you can hold right click to activate BlockHit.")));
 
+		// COMBAT
+		ALL.add(Module.toggle(TRIGGERBOT, "Triggerbot", "Attacks for you when your crosshair is over a valid target.", Category.COMBAT)
+				.option(Option.toggle("target_players", "Target Players", "Treat players as valid targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("target_mobs", "Target Mobs", "Treat hostile mobs as valid targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("target_animals", "Target Animals", "Treat peaceful animals as valid targets.").group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_invisible", "Ignore Invisible", "Ignore invisible targets.", true).group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_naked", "Ignore Naked", "Ignore targets with no armor.").group("TARGET SETTINGS"))
+				.option(Option.toggle("ignore_behind_walls", "Ignore Behind Walls", "Ignore targets you cannot see.", true).group("TARGET SETTINGS"))
+				.option(Option.mode("randomization", "Randomization", "NORMAL: uses the timing settings below. EXTRA+: adds a random wait of 0 to 2 ticks before each attack.", "NORMAL", "EXTRA+"))
+				.option(Option.slider("extra_delay", "Extra Delay", "Extra delay after the attack cooldown, in ticks. Negative values attack before the cooldown is complete. A valid mace smash skips the cooldown and this delay.", -10, 10, 1, 0, "t"))
+				.option(Option.slider("mouse_over_delay", "Mouse Over Delay", "How long your crosshair must stay over a valid target before attacking, in ticks.", 0, 20, 1, 0, "t"))
+				.option(Option.toggle("require_mouse_down", "Require Mouse Down", "Only works while you hold the attack button."))
+				.option(Option.toggle("ignore_activation_click", "Ignore Activation Click", "Ignores the click that turned Triggerbot on. Turn Triggerbot on while you hold attack to ignore that click.", true))
+				.option(Option.toggle("air_crits", "Air Crits", "Does not attack in the air unless the hit will be a crit (you are falling)."))
+				.option(Option.toggle("shield_check", "Shield Check", "Does not attack players who are blocking with a shield.", true))
+				.option(Option.toggle("select_first_hit", "Select First Hit", "Waits for the opponent to hit you before you attack them."))
+				.option(Option.slider("target_miss_chance", "Target Miss Chance", "Chance to attack when the attack is ready even with no valid target, on purpose, so the attack misses.", 0, 100, 5, 0, "%"))
+				.option(Option.slider("early_hit_chance", "Early Hit Chance", "Chance to attack earlier than the cooldown is ready.", 0, 100, 5, 0, "%"))
+				.option(Option.toggle("limit_items", "Limit to Items", "Only attacks while you hold a listed item. Empty list = any item in hand."))
+				.option(Option.text("limit_items_list", "Limit Items List", "Items Triggerbot attacks with. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>.")));
+
 		// MOVEMENT
 		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)
+				.value("active", "ACTIVE", SnapTap::activeText)
 				.option(Option.toggle("left_right", "Left Right (A / D)", "Snap tap for the A and D keys.", true))
 				.option(Option.toggle("forward_back", "Forward Back (W / S)", "Snap tap for the W and S keys.")));
 
@@ -83,6 +110,7 @@ public final class Modules {
 		ALL.add(Module.toggle(SCAFFOLD, "Scaffold", "Sneaks for you near block edges in all directions. Never places blocks.", Category.UTILITY)
 				.setInfo(Scaffold::infoText)
 				.value("blocks", "BLOCKS", Scaffold::blockCountText)
+				.value("mode", "MODE", Scaffold::modeText)
 				.option(Option.slider("edge_distance_min", "Edge Distance Min", "Smallest distance to the edge before Scaffold sneaks. Smaller = you can go further out. A new random value is used after each sneak.", 0.01, 1.3, 0.01, 0.4, ""))
 				.option(Option.slider("edge_distance_max", "Edge Distance Max", "Largest distance to the edge before Scaffold sneaks. Smaller = you can go further out. A new random value is used after each sneak.", 0.01, 1.3, 0.01, 0.6, ""))
 				.option(Option.toggle("conditional", "Conditional", "Scaffold only sneaks when the conditions below are true. Turn it off to sneak at every edge.", true))
