@@ -26,8 +26,16 @@ public final class SpearLunge {
 	private static ClientPlayerEntity lastPlayer = null;
 	private static net.minecraft.client.world.ClientWorld lastWorld = null;
 	private static long lastFailMillis = 0L;
+	private static long lungeUntilTick = -1L;
 
 	private SpearLunge() {
+	}
+
+	/** Array list value: "LUNGE" right after a lunge, empty otherwise. */
+	public static String lungeText() {
+		Module m = Modules.get(Modules.SPEAR_LUNGE);
+		if (m == null || !m.isEnabled() || lastPlayer == null) return "";
+		return lastPlayer.age <= lungeUntilTick ? "LUNGE" : "";
 	}
 
 	/** Called when the module bind is pressed while the module is enabled. */
@@ -73,6 +81,7 @@ public final class SpearLunge {
 		((MinecraftClientAccessor) client).nyx$setAttackCooldown(0);
 		clickAttack(client);
 		lastLungeTick = tick;
+		lungeUntilTick = tick + 12L;
 		lastPlayer = p;
 		lastWorld = client.world;
 		if (!swapped) {
@@ -107,6 +116,7 @@ public final class SpearLunge {
 		returnSlot = -1;
 		returnTick = -1L;
 		lastLungeTick = -1L;
+		lungeUntilTick = -1L;
 		lastPlayer = null;
 		lastWorld = null;
 	}

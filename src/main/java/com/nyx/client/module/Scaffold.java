@@ -62,6 +62,20 @@ public final class Scaffold {
 			rollEdgeDistance(m);
 		}
 
+		String scaffoldMode = mode(m, "mode");
+		if (!"LEGIT".equals(scaffoldMode)) {
+			// GodBridge and TellyBridge modes place blocks instead of sneaking.
+			forceSneak = false;
+			wasSneaking = false;
+			sneakCaptured = false;
+			if ("GODBRIDGE".equals(scaffoldMode)) {
+				GodBridge.tick(client);
+			} else if ("TELLYBRIDGE".equals(scaffoldMode)) {
+				TellyBridge.tick(client);
+			}
+			return;
+		}
+
 		// Pick a new random edge distance when the range changes.
 		double emin = num(m, "edge_distance_min");
 		double emax = num(m, "edge_distance_max");
@@ -153,9 +167,12 @@ public final class Scaffold {
 		return String.valueOf(countPlaceable(c.player));
 	}
 
-	/** Array list value: Scaffold mode. Scaffold has one mode: legit. */
+	/** Array list value: Scaffold mode: LEGIT, GODBRIDGE or TELLYBRIDGE. */
 	public static String modeText() {
-		return "LEGIT";
+		Module m = Modules.get(Modules.SCAFFOLD);
+		Option o = m == null ? null : m.getOption("mode");
+		String mode = o == null ? null : o.getMode();
+		return mode == null || mode.isEmpty() ? "LEGIT" : mode;
 	}
 
 	/** Array list value: current placeable block count. */
@@ -304,5 +321,10 @@ public final class Scaffold {
 	private static double num(Module m, String id) {
 		Option o = m.getOption(id);
 		return o == null ? 0 : o.getValue();
+	}
+
+	private static String mode(Module m, String id) {
+		Option o = m.getOption(id);
+		return o == null ? "LEGIT" : o.getMode();
 	}
 }

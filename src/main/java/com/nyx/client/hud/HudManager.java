@@ -16,6 +16,7 @@ import com.nyx.client.module.Category;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
+import com.nyx.client.module.DonutRegions;
 import com.nyx.client.module.Scaffold;
 import com.nyx.client.notify.NotificationManager;
 import com.nyx.client.theme.ThemeManager;
@@ -691,6 +692,7 @@ public final class HudManager {
 			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MAP_ID, ox, oy, drawSize, drawSize);
 			ctx.disableScissor();
 			drawPlayerMarker(ctx, mc, x, y, size, ox, oy, drawSize);
+			drawRegionLabel(ctx, mc, x, y, size);
 		} else {
 			// Honest empty state: no map image provided yet.
 			String l1 = "NO MAP IMAGE";
@@ -751,7 +753,7 @@ public final class HudManager {
 		return new double[] { u, v };
 	}
 
-	/** Draws your position dot on the map. */
+	/** Draws your position dot and a facing pointer on the map. */
 	private static void drawPlayerMarker(DrawContext ctx, MinecraftClient mc, int x, int y, int size,
 			int ox, int oy, int drawSize) {
 		if (mc.player == null || drawSize <= 0) return;
@@ -760,11 +762,66 @@ public final class HudManager {
 		int mx = ox + (int) Math.round(uv[0] * drawSize);
 		int my = oy + (int) Math.round(uv[1] * drawSize);
 		if (mx < x || mx > x + size || my < y || my > y + size) return;
-		// White halo, a dark ring and a red dot, so your position is easy to find.
+		// Facing pointer: north (-Z) is up on the map, yaw 0 faces south (+Z).
+		double yaw = Math.toRadians(mc.player.getYaw());
+		double dx = -Math.sin(yaw);
+		double dy = Math.cos(yaw);
+		int drawCx = Math.max(x + 10, Math.min(x + size - 10, mx));
+		int drawCy = Math.max(y + 10, Math.min(y + size - 10, my));
+		// Black outline, then white and red, so the arrow is clear on every region colour.
+		fillTriangle(ctx, drawCx, drawCy, dx, dy, 12.0, 5.5, 0xFF000000);
+		fillTriangle(ctx, drawCx, drawCy, dx, dy, 10.0, 4.0, 0xFFFFFFFF);
+		fillTriangle(ctx, drawCx, drawCy, dx, dy, 8.0, 2.3, 0xFFFF2D2D);
+		// Position dot on top: dark ring, white ring and a red centre.
 		ctx.fill(mx - 5, my - 5, mx + 6, my + 6, 0xFF000000);
 		ctx.fill(mx - 4, my - 4, mx + 5, my + 5, 0xFFFFFFFF);
 		ctx.fill(mx - 3, my - 3, mx + 4, my + 4, 0xFFFF2D2D);
 		ctx.fill(mx - 1, my - 1, mx + 2, my + 2, 0xFFFFFFFF);
+	}
+
+	/** Fills a triangle that points from (cx, cy) in direction (dx, dy). */
+	private static void fillTriangle(DrawContext ctx, int cx, int cy, double dx, double dy,
+			double tip, double halfBase, int color) {
+		double tx = cx + dx * tip, ty = cy + dy * tip;
+		double bx = cx - dx * 2.0, by = cy - dy * 2.0;
+		double px = -dy, py = dx;
+		double x1 = bx + px * halfBase, y1 = by + py * halfBase;
+		double x2 = bx - px * halfBase, y2 = by - py * halfBase;
+		int minX = (int) Math.floor(Math.min(tx, Math.min(x1, x2)));
+		int maxX = (int) Math.ceil(Math.max(tx, Math.max(x1, x2)));
+		int minY = (int) Math.floor(Math.min(ty, Math.min(y1, y2)));
+		int maxY = (int) Math.ceil(Math.max(ty, Math.max(y1, y2)));
+		for (int py2 = minY; py2 <= maxY; py2++) {
+			for (int px2 = minX; px2 <= maxX; px2++) {
+				double sx = px2 + 0.5, sy = py2 + 0.5;
+				double d1 = edge(tx, ty, x1, y1, sx, sy);
+				double d2 = edge(x1, y1, x2, y2, sx, sy);
+				double d3 = edge(x2, y2, tx, ty, sx, sy);
+				boolean neg = d1 < 0 || d2 < 0 || d3 < 0;
+				boolean pos = d1 > 0 || d2 > 0 || d3 > 0;
+				if (!(neg && pos)) ctx.fill(px2, py2, px2 + 1, py2 + 1, color);
+			}
+		}
+	}
+
+	private static double edge(double ax, double ay, double bx, double by, double px, double py) {
+		return (px - ax) * (by - ay) - (py - ay) * (bx - ax);
+	}
+
+	/** Shows which region you are in at the bottom of the map. */
+	private static void drawRegionLabel(DrawContext ctx, MinecraftClient mc, int x, int y, int size) {
+		if (mc.player == null) return;
+		String label = DonutRegions.regionLabel(mc.player.getX(), mc.player.getZ());
+		int textW = mc.textRenderer.getWidth(label);
+		if (textW <= 0) return;
+		float scale = Math.min(1.0f, (size - 8f) / textW);
+		if (scale < 0.5f) scale = 0.5f;
+		int drawW = (int) Math.ceil(textW * scale);
+		int drawH = (int) Math.ceil(9 * scale);
+		int bx = x + (size - drawW) / 2;
+		int by = y + size - drawH - 4;
+		ctx.fill(x + 1, by - 2, x + size - 1, y + size - 1, 0xB0000000);
+		drawScaled(ctx, label, bx, by, 0xFFFFFFFF, scale, false);
 	}
 
 	/* ---------- Block count (Scaffold) ---------- */

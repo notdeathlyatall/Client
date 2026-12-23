@@ -8,7 +8,7 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 - Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other, Macro, Donut SMP**, plus **ALL**, **ENABLED** and **FAVORITES**.
 - **MACRO** is a new section for macro modules. It is empty for now.
 - **Search bar** under the header: type to filter modules in the open section.
-- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**, **GodBridge**, **TellyBridge**. Utility: **Scaffold**, **AutoMace**, **SpearLunge**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
+- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**. Utility: **Scaffold** (modes Legit, GodBridge, TellyBridge), **AutoMace**, **SpearLunge**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Hard pixel edges and Minecraft's pixel font. No blur, no smooth effects.
 - Config is saved to `config/nyx.json` (keybind and module values).
@@ -79,10 +79,11 @@ Both buttons can run up to the selected CPS, from 1 to 150. Left clicks are not 
 
 ### Utility — Scaffold
 
-Scaffold has one mode: legit. It sneaks for you when you get close to the edge of a block, in all directions, so you do not fall off. It never places blocks. Use it when you build bridges by hand.
+Scaffold has three modes. **LEGIT** (default) sneaks for you when you get close to the edge of a block, in all directions, so you do not fall off. It never places blocks. **GODBRIDGE** places blocks under your next step while you walk, so you can bridge without looking down. **TELLYBRIDGE** jumps for you while you move and places blocks under you in the air, so you can bridge fast. The two bridge modes hold blocks in your main hand or off hand; if neither hand has blocks, they pick the hotbar slot with the most blocks. Each placement is a normal block use on a real neighbour block through Minecraft's interaction manager, at most one block per tick.
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
+| Mode | LEGIT / GODBRIDGE / TELLYBRIDGE | LEGIT | LEGIT: sneak near edges. GODBRIDGE: place blocks under your next step while walking. TELLYBRIDGE: jump and place blocks under you. |
 | Edge Distance Min | slider 0.01–1.3 | 0.4 | Smallest distance to the edge before Scaffold sneaks. Smaller lets you go further out. |
 | Edge Distance Max | slider 0.01–1.3 | 0.6 | Largest distance to the edge before Scaffold sneaks. |
 | Conditional | toggle | on | Only sneaks when the conditions below are true. Off = sneak at every edge. |
@@ -217,15 +218,7 @@ Swaps to a spear with the Lunge enchantment and jabs with it when the module bin
 | Return to Last Slot | toggle | on | Swaps back to the slot you were holding before the lunge. |
 | Return Delay | slider 0–40 t | 10 t | Delay before swapping back, in ticks. Shown when Return to Last Slot is on. |
 
-The module picks the spear with the highest Lunge level in your hotbar. A plain spear without Lunge is ignored. If the cooldown is not charged, the bind press does nothing.
-
-### Movement — GodBridge
-
-Places blocks under your next step while you walk, so you can bridge without looking down. Hold blocks in your main hand or off hand. If neither hand has blocks, GodBridge picks the hotbar slot with the most blocks. Each placement is a normal block use on a real neighbour block through Minecraft's interaction manager, at most one block per tick. You still walk with your own keys.
-
-### Movement — TellyBridge
-
-Jumps for you while you move and places blocks under you in the air, so you can bridge fast. Hold blocks in your main hand or off hand; if neither hand has blocks, TellyBridge picks the hotbar slot with the most blocks. The jump is a normal upward velocity and each placement is a normal block use through Minecraft's interaction manager, at most one block per tick. Blocks go only at the floor level you jumped from, never inside you.
+The module picks the spear with the highest Lunge level in your hotbar. A plain spear without Lunge is ignored. If the cooldown is not charged, the bind press does nothing. Array list value **SPEARLUNGE // LUNGE** shows `LUNGE` right after a lunge.
 
 ### Other GUI additions
 
@@ -258,10 +251,10 @@ Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 
 - **HUD ENABLED**, **GLOBAL SCALE**, **GLOBAL OPACITY**, **ELEMENT SPACING**.
 - Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, per-module values, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color), **BLOCK COUNT** (show, background, border, HEX color), **NOTIFICATIONS** (show, show time in seconds, notification sound, background, border, title HEX color).
-- **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`), `HITFLICK // DEGREES` (the Angle, for example `90°`), `AUTOMACE // HIT` (last mace smash result: `HIT` or `MISS`). Triggerbot has no array list value.
+- **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`, `GODBRIDGE` or `TELLYBRIDGE`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`), `HITFLICK // DEGREES` (the Angle, for example `90°`), `AUTOMACE // HIT` (last mace smash result: `HIT` or `MISS`), `SPEARLUNGE // LUNGE` (shows `LUNGE` right after a lunge). Triggerbot has no array list value.
 - **HUD EDITOR** button opens grid edit mode: drag any element on the grid (including NOTIFICATIONS), drag the map corner handle to resize, right click an element to reset its position, click **GRID SNAP** in the header or press **G** to toggle snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
 - FPS comes from Minecraft's own FPS counter. Ping comes from the server player list entry; singleplayer shows `--` and a missing connection shows `N/A`.
-- **Donut SMP region map**: NYX includes a built-in region map image (`assets/nyx/textures/hud/donut_map.png`). It shows the 9 x 9 DonutSMP region grid (region numbers, 50,000 blocks per region) for the Overworld border from -225,000 to 225,000 on X and Z. A red dot marks where you are. The default world bounds are `-225000,225000,-225000,225000`; config text `hud.map.cal` as `minX,maxX,minZ,maxZ` overrides them for another image. When zoom is above 1, the map pans so your dot stays in the middle. Put your own map at `config/nyx/donut_map.png` to override the built-in image.
+- **Donut SMP region map**: NYX includes a built-in region map image (`assets/nyx/textures/hud/donut_map.png`). It shows the 9 x 9 DonutSMP region grid (region numbers, 50,000 blocks per region) for the Overworld border from -225,000 to 225,000 on X and Z. A red dot marks where you are, and a red arrow with a white edge shows which way you are facing (north is up). A label at the bottom of the map shows your region, for example `REGION 14 - NA WEST`. The region numbers and names are the real DonutSMP Overworld regions, the same 9 x 9 shard grid used by the server's region map. The default world bounds are `-225000,225000,-225000,225000`; config text `hud.map.cal` as `minX,maxX,minZ,maxZ` overrides them for another image. When zoom is above 1, the map pans so your dot stays in the middle. Put your own map at `config/nyx/donut_map.png` to override the built-in image.
 
 ## Controls
 

@@ -28,10 +28,9 @@ public final class TellyBridge {
 	private TellyBridge() {
 	}
 
-	/** Called once per rendered frame from the frame mixin. */
-	public static void onFrame(MinecraftClient client) {
-		Module m = Modules.get(Modules.TELLY_BRIDGE);
-		if (m == null || !m.isEnabled() || client == null || client.player == null || client.world == null
+	/** Runs the TellyBridge logic. Scaffold calls this when its Mode is TELLYBRIDGE. */
+	public static void tick(MinecraftClient client) {
+		if (client == null || client.player == null || client.world == null
 				|| client.interactionManager == null || client.options == null
 				|| client.currentScreen != null || client.getOverlay() != null || !client.isWindowFocused()
 				|| !client.player.isAlive() || client.player.isSpectator()) {

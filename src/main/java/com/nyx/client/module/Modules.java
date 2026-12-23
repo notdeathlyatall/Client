@@ -17,8 +17,6 @@ public final class Modules {
 	public static final String AUTO_MACE = "auto_mace";
 	public static final String SPEAR_LUNGE = "spear_lunge";
 	public static final String SCAFFOLD = "scaffold";
-	public static final String GOD_BRIDGE = "god_bridge";
-	public static final String TELLY_BRIDGE = "telly_bridge";
 
 	private static final List<Module> ALL = new ArrayList<>();
 
@@ -160,7 +158,8 @@ public final class Modules {
 		// UTILITY
 		ALL.add(Module.toggle(SPEAR_LUNGE, "SpearLunge", "Swaps to a spear with the Lunge enchantment and jabs with it when the module bind is pressed and your attack cooldown is charged. SpearLunge is available on Minecraft 1.21.11 and later.", Category.UTILITY)
 				.option(Option.toggle("return_to_slot", "Return to Last Slot", "Swaps back to the slot you were holding before the lunge.", true))
-				.option(Option.slider("return_delay", "Return Delay", "Delay before swapping back, in ticks.", 0, 40, 1, 10, " t").showWhen("return_to_slot", "ON")));
+				.option(Option.slider("return_delay", "Return Delay", "Delay before swapping back, in ticks.", 0, 40, 1, 10, " t").showWhen("return_to_slot", "ON"))
+				.value("lunge", "LUNGE", SpearLunge::lungeText));
 
 		// MOVEMENT
 		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)
@@ -168,17 +167,12 @@ public final class Modules {
 				.option(Option.toggle("left_right", "Left Right (A / D)", "Snap tap for the A and D keys.", true))
 				.option(Option.toggle("forward_back", "Forward Back (W / S)", "Snap tap for the W and S keys.")));
 
-		// MOVEMENT
-		ALL.add(Module.toggle(GOD_BRIDGE, "GodBridge", "Places blocks under your next step while you walk, so you can bridge without looking down. Holds blocks in your hand or picks a block slot from your hotbar.", Category.MOVEMENT));
-
-		// MOVEMENT
-		ALL.add(Module.toggle(TELLY_BRIDGE, "TellyBridge", "Jumps for you while you move and places blocks under you in the air, so you can bridge fast. Holds blocks in your hand or picks a block slot from your hotbar.", Category.MOVEMENT));
-
 		// UTILITY
-		ALL.add(Module.toggle(SCAFFOLD, "Scaffold", "Sneaks for you near block edges in all directions. Never places blocks.", Category.UTILITY)
+		ALL.add(Module.toggle(SCAFFOLD, "Scaffold", "Sneaks for you near block edges in all directions. The GodBridge and TellyBridge modes place blocks for you instead.", Category.UTILITY)
 				.setInfo(Scaffold::infoText)
 				.value("blocks", "BLOCKS", Scaffold::blockCountText)
 				.value("mode", "MODE", Scaffold::modeText)
+				.option(Option.mode("mode", "Mode", "LEGIT: sneaks near block edges and never places blocks. GODBRIDGE: places blocks under your next step while you walk. TELLYBRIDGE: jumps for you while you move and places blocks under you in the air.", "LEGIT", "GODBRIDGE", "TELLYBRIDGE"))
 				.option(Option.slider("edge_distance_min", "Edge Distance Min", "Smallest distance to the edge before Scaffold sneaks. Smaller = you can go further out. A new random value is used after each sneak.", 0.01, 1.3, 0.01, 0.4, ""))
 				.option(Option.slider("edge_distance_max", "Edge Distance Max", "Largest distance to the edge before Scaffold sneaks. Smaller = you can go further out. A new random value is used after each sneak.", 0.01, 1.3, 0.01, 0.6, ""))
 				.option(Option.toggle("conditional", "Conditional", "Scaffold only sneaks when the conditions below are true. Turn it off to sneak at every edge.", true))

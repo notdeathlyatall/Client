@@ -112,9 +112,7 @@ Right clicker is **not** a separate module. Right click is the **Right Click** o
 
 # 6. MOVEMENT
 
-- Scaffold
-- [INCOMPLETE] GodBridge
-- [INCOMPLETE] TellyBridge
+- Scaffold (modes: Legit, GodBridge, TellyBridge)
 - [INCOMPLETE] Sprint
 - [INCOMPLETE] Safe Walk
 - [INCOMPLETE] Step
