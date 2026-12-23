@@ -15,7 +15,10 @@ public final class Modules {
 	public static final String TRIGGERBOT = "triggerbot";
 	public static final String HIT_FLICK = "hit_flick";
 	public static final String AUTO_MACE = "auto_mace";
+	public static final String SPEAR_LUNGE = "spear_lunge";
 	public static final String SCAFFOLD = "scaffold";
+	public static final String GOD_BRIDGE = "god_bridge";
+	public static final String TELLY_BRIDGE = "telly_bridge";
 
 	private static final List<Module> ALL = new ArrayList<>();
 
@@ -133,8 +136,10 @@ public final class Modules {
 				.option(Option.toggle("ignore_behind_walls", "Ignore Behind Walls", "Ignore targets you cannot see.", true).group("TARGET SETTINGS"))
 				.option(Option.toggle("aim", "Aim", "Aims at the nearest valid target while you are falling for a smash attack."))
 				.option(Option.toggle("silent_aim", "Silent Aim", "Turns your view only for the attack and puts it back after. Your camera does not stay on the target.").showWhen("aim", "ON"))
+				.option(Option.slider("aim_speed", "Aim Speed", "How fast the view closes the angle to the target each frame. Low = smooth, high = strong lock.", 1, 100, 1, 35, "%").showWhen("aim", "ON"))
 				.option(Option.slider("aim_range", "Aim Range", "Max horizontal distance at which AutoMace looks for a target.", 1.0, 6.0, 0.5, 4.5, "m"))
 				.option(Option.toggle("attack", "Attack", "Attacks a valid mace target automatically while you are falling.", true))
+				.option(Option.slider("max_clicks", "Max Clicks", "Most attacks in one fall, from 1 to 10. Each click waits for the full attack cooldown, so it never spams.", 1, 10, 1, 3, ""))
 				.option(Option.slider("extra_delay", "Extra Delay", "Extra delay after the attack cooldown, in ticks. Negative values attack early.", -10, 10, 1, 0, "t"))
 				.option(Option.toggle("auto_unequip_elytra", "Auto Unequip Elytra", "Swaps your Elytra for a chestplate when diving at a target, so the fall counts as a mace smash."))
 				.option(Option.toggle("re_equip_elytra", "Re-equip Elytra", "Puts the Elytra back on after the smash.", true).showWhen("auto_unequip_elytra", "ON"))
@@ -152,11 +157,22 @@ public final class Modules {
 				.option(Option.toggle("limit_items", "Limit to Items", "Only works while you hold a listed item. Empty list = any item in hand."))
 				.option(Option.text("limit_items_list", "Limit Items List", "Items AutoMace works with. Comma separated. Use display names, or swords, shovels, axes, pickaxes, blocks, hand, food, or slot <number>.")));
 
+		// UTILITY
+		ALL.add(Module.toggle(SPEAR_LUNGE, "SpearLunge", "Swaps to a spear with the Lunge enchantment and jabs with it when the module bind is pressed and your attack cooldown is charged. SpearLunge is available on Minecraft 1.21.11 and later.", Category.UTILITY)
+				.option(Option.toggle("return_to_slot", "Return to Last Slot", "Swaps back to the slot you were holding before the lunge.", true))
+				.option(Option.slider("return_delay", "Return Delay", "Delay before swapping back, in ticks.", 0, 40, 1, 10, " t").showWhen("return_to_slot", "ON")));
+
 		// MOVEMENT
 		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)
 				.value("active", "ACTIVE", SnapTap::activeText)
 				.option(Option.toggle("left_right", "Left Right (A / D)", "Snap tap for the A and D keys.", true))
 				.option(Option.toggle("forward_back", "Forward Back (W / S)", "Snap tap for the W and S keys.")));
+
+		// MOVEMENT
+		ALL.add(Module.toggle(GOD_BRIDGE, "GodBridge", "Places blocks under your next step while you walk, so you can bridge without looking down. Holds blocks in your hand or picks a block slot from your hotbar.", Category.MOVEMENT));
+
+		// MOVEMENT
+		ALL.add(Module.toggle(TELLY_BRIDGE, "TellyBridge", "Jumps for you while you move and places blocks under you in the air, so you can bridge fast. Holds blocks in your hand or picks a block slot from your hotbar.", Category.MOVEMENT));
 
 		// UTILITY
 		ALL.add(Module.toggle(SCAFFOLD, "Scaffold", "Sneaks for you near block edges in all directions. Never places blocks.", Category.UTILITY)

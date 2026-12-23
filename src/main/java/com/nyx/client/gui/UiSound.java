@@ -1,35 +1,73 @@
 package com.nyx.client.gui;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.nyx.client.config.ConfigManager;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Identifier;
 
 /**
  * Custom NYX UI sounds. Files are in assets/nyx/sounds/ui/*.ogg and listed in
- * assets/nyx/sounds.json. Controlled by the "UI SOUNDS" toggle in Settings > GENERAL.
+ * assets/nyx/sounds.json. The sound events are registered in the vanilla sound
+ * event registry, so the game can always resolve them. Controlled by the
+ * "UI SOUNDS" toggle in Settings > GENERAL.
  */
 public final class UiSound {
-	private static final SoundEvent HOVER = event("ui.hover");
-	private static final SoundEvent CLICK = event("ui.click");
-	private static final SoundEvent TOGGLE_ON = event("ui.toggle_on");
-	private static final SoundEvent TOGGLE_OFF = event("ui.toggle_off");
-	private static final SoundEvent FAVORITE = event("ui.favorite");
-	private static final SoundEvent OPEN = event("ui.open");
-	private static final SoundEvent CLOSE = event("ui.close");
-	private static final SoundEvent SCROLL = event("ui.scroll");
-	private static final SoundEvent SLIDER = event("ui.slider");
-	private static final SoundEvent TYPE = event("ui.type");
-	private static final SoundEvent ERROR = event("ui.error");
-	private static final SoundEvent NOTIFY = event("ui.notify");
+	private static final List<SoundEvent> REGISTERED = new ArrayList<>();
+	private static boolean registered = false;
+
+	private static SoundEvent HOVER;
+	private static SoundEvent CLICK;
+	private static SoundEvent TOGGLE_ON;
+	private static SoundEvent TOGGLE_OFF;
+	private static SoundEvent FAVORITE;
+	private static SoundEvent OPEN;
+	private static SoundEvent CLOSE;
+	private static SoundEvent SCROLL;
+	private static SoundEvent SLIDER;
+	private static SoundEvent TYPE;
+	private static SoundEvent ERROR;
+	private static SoundEvent NOTIFY;
 
 	private UiSound() {
 	}
 
-	private static SoundEvent event(String path) {
-		return SoundEvent.of(Identifier.of("nyx", path));
+	/** Registers all sound events. Called once when the client starts. */
+	public static void registerAll() {
+		if (registered) return;
+		registered = true;
+		HOVER = register("ui.hover");
+		CLICK = register("ui.click");
+		TOGGLE_ON = register("ui.toggle_on");
+		TOGGLE_OFF = register("ui.toggle_off");
+		FAVORITE = register("ui.favorite");
+		OPEN = register("ui.open");
+		CLOSE = register("ui.close");
+		SCROLL = register("ui.scroll");
+		SLIDER = register("ui.slider");
+		TYPE = register("ui.type");
+		ERROR = register("ui.error");
+		NOTIFY = register("ui.notify");
+	}
+
+	private static SoundEvent register(String path) {
+		Identifier id = Identifier.of("nyx", path);
+		SoundEvent event = SoundEvent.of(id);
+		try {
+			// The event also works without a registry entry. If the registry is already
+			// frozen at client start, keep the plain event so sounds still play.
+			Registry.register(Registries.SOUND_EVENT, id, event);
+		} catch (Throwable ignored) {
+			// Registry closed: SoundEvent.of resolves the sound by its id.
+		}
+		REGISTERED.add(event);
+		return event;
 	}
 
 	public static boolean enabled() {
@@ -93,9 +131,10 @@ public final class UiSound {
 	}
 
 	private static void play(SoundEvent event, float pitch) {
+		if (!registered || event == null) return;
 		if (!enabled()) return;
 		MinecraftClient mc = MinecraftClient.getInstance();
-		if (mc == null || mc.player == null) return;
+		if (mc == null) return;
 		mc.getSoundManager().play(PositionedSoundInstance.ui(event, pitch));
 	}
 }

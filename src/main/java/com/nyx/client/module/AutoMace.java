@@ -3,6 +3,7 @@ package com.nyx.client.module;
 import java.util.ArrayDeque;
 import java.util.Random;
 
+import com.nyx.client.mixin.MinecraftClientAccessor;
 import com.nyx.client.mixin.MouseAccessor;
 import com.nyx.client.notify.NotificationManager;
 
@@ -40,8 +41,9 @@ import org.lwjgl.glfw.GLFW;
  * left-button clicks through the vanilla mouse handler, so Minecraft handles reach,
  * cooldown and packets as for a real click. Nothing is invented.</p>
  *
- * <p>Silent Aim turns the view only for the attack and puts the old view back after
- * about two ticks, so the camera does not stay on the target.</p>
+ * <p>The aim moves with the rendered frame time, so the view closes the angle smoothly
+ * at any frame rate. Silent Aim turns the view only for the attack and puts the old
+ * view back after about two ticks.</p>
  */
 public final class AutoMace {
 	private static final Random RANDOM = new Random();
@@ -51,6 +53,16 @@ public final class AutoMace {
 	private static final double SMASH_FALL_DISTANCE = 1.5;
 	/** Melee reach used when checking an aimed target. */
 	private static final double ATTACK_REACH = 3.2;
+	/** Frame ease values, same curve as AimAssist. */
+	private static final double MIN_EASE_RATE = 1.2;
+	private static final double MAX_EASE_RATE = 17.2;
+	private static final double NOMINAL_FRAME_TIME = 1.0 / 144.0;
+	private static final double MIN_FRAME_TIME = 0.001;
+	private static final double MAX_FRAME_TIME = 0.05;
+	/** One dive may hit the shield this many times at most. */
+	private static final int MAX_DRAIN_HITS = 10;
+	/** Ticks to wait before the next Elytra swap attempt. */
+	private static final long SWAP_COOLDOWN_TICKS = 15L;
 
 	private record SwapStep(int slot, int hotbar) {
 	}
@@ -62,6 +74,8 @@ public final class AutoMace {
 	private static long lastAttackTick = -1L;
 	private static long fullSinceTick = -1L;
 	private static long lastShieldDrainNanos = 0L;
+	private static int diveAttacks = 0;
+	private static int drainHits = 0;
 
 	// Stun slam state (1 = axe hit done, waiting for the mace hit)
 	private static int stunPhase = 0;
@@ -77,12 +91,13 @@ public final class AutoMace {
 	private static String lastHitResult = "";
 
 	// Elytra swap state
-	private static boolean unequipped = false;
-	private static long unequipTick = -1L;
+	private static long swapQueuedTick = -1L;
+	private static boolean swappedForChestplate = false;
 	private static final ArrayDeque<SwapStep> SWAPS = new ArrayDeque<>();
 	private static long nextSwapTick = -1L;
 
-	// Silent aim restore state
+	// Aim state
+	private static long lastAimFrameNanos = 0L;
 	private static boolean silentSaved = false;
 	private static float silentYaw;
 	private static float silentPitch;
@@ -126,37 +141,49 @@ public final class AutoMace {
 		}
 
 		processSwaps(client, tick);
-		boolean falling = !p.isOnGround() && !p.isClimbing() && !p.isTouchingWater() && !p.getAbilities().flying;
+		boolean onGround = p.isOnGround();
+		boolean falling = !onGround && !p.isClimbing() && !p.isTouchingWater() && !p.getAbilities().flying;
 		boolean smashReady = falling && !p.isGliding() && p.fallDistance > SMASH_FALL_DISTANCE;
 		double minFall = Math.max(0.0, num(m, "min_fall_distance"));
 		boolean active = falling && p.fallDistance >= minFall;
 
-		// Clear smash state after landing.
-		if (!falling) {
+		// Clear per-dive counters and smash state after landing.
+		if (onGround) {
+			diveAttacks = 0;
+			drainHits = 0;
 			smashHit = false;
 		}
 
+		double aimRange = Math.max(1.0, num(m, "aim_range"));
 		LivingEntity target = findTarget(client, p, m);
+		boolean nearTarget = target != null && horizontal(p, target) <= aimRange
+				&& Math.abs(target.getEyeY() - p.getEyeY()) <= 4.5;
 
-		// Auto unequip Elytra: swap for a chestplate while diving at a target.
+		// Auto Elytra swap: only while diving at a valid target that is close and visible.
+		boolean diving = p.isGliding() && p.getVelocity().y < -0.1;
+		ItemStack chest = p.getEquippedStack(EquipmentSlot.CHEST);
+		if (isElytra(chest) && swappedForChestplate && !bool(m, "re_equip_elytra")) {
+			swappedForChestplate = false;
+		}
 		if (bool(m, "auto_unequip_elytra") && bool(m, "re_equip_elytra")
-				&& unequipped && SWAPS.isEmpty() && !p.isGliding()
-				&& (smashHit || p.isOnGround() || (unequipTick >= 0 && tick - unequipTick > 80))) {
+				&& swappedForChestplate && canQueueSwap(tick) && SWAPS.isEmpty()
+				&& !p.isGliding() && onGround && !isElytra(chest)) {
 			int elytraIdx = findInvSlot(p, AutoMace::isElytra);
 			if (elytraIdx >= 0) {
-				queueChestSwap(client, elytraIdx);
-				unequipped = false;
-				unequipTick = -1L;
+				queueChestSwap(p, elytraIdx);
+				swappedForChestplate = false;
+				swapQueuedTick = tick;
+				p.stopGliding();
 			}
 		}
-		if (bool(m, "auto_unequip_elytra") && !unequipped && SWAPS.isEmpty()
-				&& p.isGliding() && p.getVelocity().y < -0.1 && target != null
-				&& horizontal(p, target) <= Math.max(1.0, num(m, "aim_range"))) {
-			int chestIdx = findInvSlot(p, AutoMace::isChestplate);
-			if (chestIdx >= 0) {
-				queueChestSwap(client, chestIdx);
-				unequipped = true;
-				unequipTick = tick;
+		if (bool(m, "auto_unequip_elytra") && isElytra(chest) && !swappedForChestplate
+				&& canQueueSwap(tick) && SWAPS.isEmpty() && diving
+				&& nearTarget && p.canSee(target)) {
+			int plateIdx = findInvSlot(p, AutoMace::isChestplate);
+			if (plateIdx >= 0) {
+				queueChestSwap(p, plateIdx);
+				swappedForChestplate = true;
+				swapQueuedTick = tick;
 				p.stopGliding();
 			}
 		}
@@ -176,9 +203,14 @@ public final class AutoMace {
 		// Do not start attacks while an inventory swap is still being sent.
 		if (!SWAPS.isEmpty()) return;
 
-		int maceSlot = chooseMaceSlot(p, m, target);
 		boolean crosshairValid = client.crosshairTarget instanceof EntityHitResult hit
 				&& isValidTarget(p, hit.getEntity(), m);
+		LivingEntity crosshairEntity = null;
+		if (crosshairValid) {
+			Entity ce = ((EntityHitResult) client.crosshairTarget).getEntity();
+			if (ce instanceof LivingEntity le) crosshairEntity = le;
+		}
+		int maceSlot = chooseMaceSlot(p, m, target, falling);
 		boolean smashActive = active && !p.isGliding();
 
 		if (bool(m, "smash_only") && !smashReady) {
@@ -186,32 +218,12 @@ public final class AutoMace {
 			return;
 		}
 
-		if (!smashActive) {
-			// Not falling for a smash: only select the right mace when a target is under the crosshair.
-			if (crosshairValid && maceSlot >= 0 && !bool(m, "smash_only")) {
-				selectSlot(p, maceSlot);
-			}
-			failPendingSmash(m, "SMASH MISSED");
-			return;
-		}
-		if (p.fallDistance < minFall) {
-			failPendingSmash(m, "FALL TOO SHORT");
-			return;
-		}
-		if (maceSlot < 0) {
-			notifyFail(m, "SMASH FAILED", "NO MACE IN HOTBAR");
-			smashArmed = false;
-			return;
-		}
-
-		// Select the chosen mace, but never during a stun slam follow-up.
-		if (stunPhase == 0) selectSlot(p, maceSlot);
-
-		boolean counterShields = bool(m, "counter_shields");
-		boolean shieldBlocking = target != null && target.isBlocking() && counterShields;
-
 		// Stun slam follow-up: wait the delay, then hit with the mace.
 		if (stunPhase == 1) {
+			if (!smashActive) {
+				stunPhase = 0;
+				return;
+			}
 			if (tick > stunDeadlineTick) {
 				stunPhase = 0;
 				notifyFail(m, "STUN SLAM FAILED", "MACE HIT MISSED");
@@ -225,35 +237,49 @@ public final class AutoMace {
 				notifyFail(m, "STUN SLAM FAILED", "TARGET OUT OF RANGE");
 				return;
 			}
-			int followSlot = chooseMaceSlot(p, m, living);
+			if (tick == lastAttackTick) return;
+			int followSlot = chooseMaceSlot(p, m, living, falling);
 			if (followSlot < 0) {
 				stunPhase = 0;
 				notifyFail(m, "STUN SLAM FAILED", "NO MACE IN HOTBAR");
 				return;
 			}
 			selectSlot(p, followSlot);
-			aimAt(p, m, living, true);
-			if (tick != lastAttackTick) {
-				clickAttack(client);
-				lastAttackTick = tick;
-				fullSinceTick = -1L;
-				lastHitResult = "HIT";
-				if (smashReady) smashHit = true;
+			if (bool(m, "aim")) aimAt(p, m, living, bool(m, "silent_aim"), smashReady, client);
+			((MinecraftClientAccessor) client).nyx$setAttackCooldown(0);
+			clickAttack(client);
+			lastAttackTick = tick;
+			fullSinceTick = -1L;
+			lastHitResult = "HIT";
+			diveAttacks++;
+			if (smashReady) {
+				smashHit = true;
+				smashArmed = false;
 			}
 			stunPhase = 0;
 			return;
 		}
 
-		// Aim at the target while falling.
-		LivingEntity attackTarget = null;
-		if (crosshairValid) {
-			Entity ce = ((EntityHitResult) client.crosshairTarget).getEntity();
-			if (ce instanceof LivingEntity le) attackTarget = le;
+		if (!smashActive) {
+			// Not falling for a smash: never change the held item.
+			failPendingSmash(m, "SMASH MISSED");
+			return;
 		}
+		if (p.fallDistance < minFall) {
+			failPendingSmash(m, "FALL TOO SHORT");
+			return;
+		}
+		if (diveAttacks >= maxClicks(m)) {
+			failPendingSmash(m, "CLICK LIMIT");
+			return;
+		}
+
+		// Aim at the target while falling. The view moves smoothly per frame.
+		LivingEntity attackTarget = crosshairEntity;
 		if (bool(m, "aim") && target != null) {
 			boolean silent = bool(m, "silent_aim");
 			if (!silent) {
-				aimAt(p, m, target, false);
+				aimAt(p, m, target, false, smashReady, client);
 				if (attackTarget == null) {
 					double dx = target.getX() - p.getX();
 					double dz = target.getZ() - p.getZ();
@@ -275,11 +301,26 @@ public final class AutoMace {
 		}
 		if (smashReady) smashArmed = true;
 
+		// Mace swap: only when the target is close to you (near its head).
+		boolean closeNow = target != null && horizontal(p, target) <= aimRange
+				&& Math.abs(target.getEyeY() - p.getEyeY()) <= 4.5;
+		if (maceSlot >= 0 && (closeNow || (crosshairValid && crosshairEntity == attackTarget))) {
+			selectSlot(p, maceSlot);
+		} else if (maceSlot < 0) {
+			notifyFail(m, "SMASH FAILED", "NO MACE IN HOTBAR");
+			smashArmed = false;
+			return;
+		}
+
 		// Counter shields: stun slam or shield drain.
+		boolean counterShields = bool(m, "counter_shields");
 		if (attackTarget.isBlocking() && counterShields) {
-			boolean doStun = bool(m, "stun_slam")
+			boolean stunSelected = bool(m, "stun_slam");
+			boolean doStun = stunSelected
 					&& RANDOM.nextDouble() * 100.0 < MathHelper.clamp(num(m, "stun_slam_chance"), 0.0, 100.0);
 			if (doStun) {
+				// Stun Slam needs the crosshair on the shielded target.
+				if (crosshairEntity != attackTarget) return;
 				int axeSlot = findAxeSlot(p);
 				if (axeSlot < 0) {
 					notifyFail(m, "STUN SLAM FAILED", "NO AXE IN HOTBAR");
@@ -288,10 +329,13 @@ public final class AutoMace {
 				}
 				if (tick == lastAttackTick) return;
 				selectSlot(p, axeSlot);
-				if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"));
+				if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"), smashReady, client);
+				// Clear the click timer so the axe hit goes out now.
+				((MinecraftClientAccessor) client).nyx$setAttackCooldown(0);
 				clickAttack(client);
 				lastAttackTick = tick;
 				fullSinceTick = -1L;
+				diveAttacks++;
 				smashArmed = false;
 				stunPhase = 1;
 				stunTargetId = attackTarget.getId();
@@ -300,38 +344,51 @@ public final class AutoMace {
 				stunDeadlineTick = tick + delay + 20;
 				return;
 			}
-			if (bool(m, "shield_drain")) {
+			if (bool(m, "shield_drain") && drainHits < MAX_DRAIN_HITS && drainHits < maxClicks(m)) {
 				int cps = Math.max(1, Math.min(20, (int) Math.round(num(m, "shield_drain_cps"))));
 				long interval = 1_000_000_000L / cps;
 				if (tick == lastAttackTick || nowNs - lastShieldDrainNanos < interval) return;
-				if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"));
+				if (!attackReady(p, m, tick)) return;
+				if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"), smashReady, client);
+				((MinecraftClientAccessor) client).nyx$setAttackCooldown(0);
 				clickAttack(client);
 				lastAttackTick = tick;
 				lastShieldDrainNanos = nowNs;
 				fullSinceTick = -1L;
+				drainHits++;
+				diveAttacks++;
 				if (smashReady) {
 					smashHit = true;
 					smashArmed = false;
 				}
 				return;
 			}
-			// Counter Shields is on but neither counter is active: do not hit into the shield.
+			// Counter Shields is on but neither counter is available: do not hit into the shield.
 			return;
 		}
 
 		// Normal smash attack when Attack is on and the cooldown and Extra Delay allow it.
 		if (!bool(m, "attack")) return;
-		if (!attackReady(p, m, smashReady, tick)) return;
+		if (!attackReady(p, m, tick)) return;
 		if (tick == lastAttackTick) return;
-		if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"));
+		if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"), smashReady, client);
 		clickAttack(client);
 		lastAttackTick = tick;
 		fullSinceTick = -1L;
 		lastHitResult = "HIT";
+		diveAttacks++;
 		if (smashReady) {
 			smashHit = true;
 			smashArmed = false;
 		}
+	}
+
+	private static int maxClicks(Module m) {
+		return MathHelper.clamp((int) Math.round(num(m, "max_clicks")), 1, 10);
+	}
+
+	private static boolean canQueueSwap(long tick) {
+		return swapQueuedTick < 0L || tick - swapQueuedTick >= SWAP_COOLDOWN_TICKS;
 	}
 
 	/** Called when the module stops or the player changes. */
@@ -344,8 +401,11 @@ public final class AutoMace {
 		}
 		silentSaved = false;
 		silentRestoreNanos = 0L;
+		lastAimFrameNanos = 0L;
 		SWAPS.clear();
 		nextSwapTick = -1L;
+		swapQueuedTick = -1L;
+		swappedForChestplate = false;
 		stunPhase = 0;
 		stunNextTick = -1L;
 		stunDeadlineTick = -1L;
@@ -353,8 +413,8 @@ public final class AutoMace {
 		smashArmed = false;
 		smashHit = false;
 		lastHitResult = "";
-		unequipped = false;
-		unequipTick = -1L;
+		diveAttacks = 0;
+		drainHits = 0;
 		lastAttackTick = -1L;
 		fullSinceTick = -1L;
 		lastShieldDrainNanos = 0L;
@@ -364,8 +424,12 @@ public final class AutoMace {
 
 	/* ---------- attack timing ---------- */
 
-	private static boolean attackReady(ClientPlayerEntity p, Module m, boolean smashReady, long tick) {
-		if (smashReady) return true;
+	/**
+	 * True only when the vanilla attack cooldown is fully charged and Extra Delay
+	 * allows the click. A mace smash does not skip the cooldown, so the clicks stay
+	 * at the normal rate and never spam.
+	 */
+	private static boolean attackReady(ClientPlayerEntity p, Module m, long tick) {
 		float progress = p.getAttackCooldownProgress(0.0f);
 		float perTick = p.getAttackCooldownProgressPerTick();
 		int extra = (int) Math.round(num(m, "extra_delay"));
@@ -394,15 +458,16 @@ public final class AutoMace {
 
 	/* ---------- aim ---------- */
 
-	private static void aimAt(ClientPlayerEntity p, Module m, LivingEntity target, boolean silent) {
+	private static void aimAt(ClientPlayerEntity p, Module m, LivingEntity target, boolean silent,
+			boolean smashReady, MinecraftClient client) {
 		Vec3d eye = p.getEyePos();
 		Vec3d point = new Vec3d(target.getX(), target.getEyeY() - 0.05, target.getZ());
 		double dx = point.x - eye.x;
 		double dy = point.y - eye.y;
 		double dz = point.z - eye.z;
 		double horizontal = Math.sqrt(dx * dx + dz * dz);
-		float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-		float pitch = (float) MathHelper.clamp(-Math.toDegrees(Math.atan2(dy, horizontal)), -90.0, 90.0);
+		float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+		float targetPitch = (float) MathHelper.clamp(-Math.toDegrees(Math.atan2(dy, horizontal)), -90.0, 90.0);
 		if (silent) {
 			if (!silentSaved) {
 				silentYaw = p.getYaw();
@@ -410,11 +475,41 @@ public final class AutoMace {
 				silentSaved = true;
 			}
 			silentRestoreNanos = System.nanoTime() + 110_000_000L;
+			p.setYaw(targetYaw);
+			p.setPitch(targetPitch);
+			p.lastYaw = targetYaw;
+			p.lastPitch = targetPitch;
+			return;
 		}
-		p.setYaw(yaw);
-		p.setPitch(pitch);
-		p.lastYaw = yaw;
-		p.lastPitch = pitch;
+		// Frame-based ease: close a fixed share of the remaining angle per frame.
+		float fraction = easeFraction(m, p, smashReady);
+		if (fraction <= 0.0f) return;
+		float yawDelta = MathHelper.wrapDegrees(targetYaw - p.getYaw());
+		float pitchDelta = (float) MathHelper.wrapDegrees(targetPitch - p.getPitch());
+		float newYaw = p.getYaw() + yawDelta * fraction;
+		float newPitch = MathHelper.clamp(p.getPitch() + pitchDelta * fraction, -90.0f, 90.0f);
+		p.setYaw(newYaw);
+		p.setPitch(newPitch);
+		p.lastYaw = newYaw;
+		p.lastPitch = newPitch;
+	}
+
+	/**
+	 * Ease rate from Aim Speed, using the real frame time so the motion is the same
+	 * at any frame rate. A ready smash doubles the rate for a strong lock.
+	 */
+	private static float easeFraction(Module m, ClientPlayerEntity p, boolean smashReady) {
+		long now = System.nanoTime();
+		double frameTime = lastAimFrameNanos == 0L
+				? NOMINAL_FRAME_TIME
+				: (now - lastAimFrameNanos) / 1_000_000_000.0;
+		lastAimFrameNanos = now;
+		frameTime = MathHelper.clamp(frameTime, MIN_FRAME_TIME, MAX_FRAME_TIME);
+		double speed = MathHelper.clamp(num(m, "aim_speed"), 1.0, 100.0);
+		double curved = Math.pow(speed / 100.0, 0.85);
+		double rate = MIN_EASE_RATE + curved * (MAX_EASE_RATE - MIN_EASE_RATE);
+		if (smashReady) rate *= 2.0;
+		return (float) Math.max(0.0, Math.min(1.0, 1.0 - Math.exp(-rate * frameTime)));
 	}
 
 	/* ---------- target selection ---------- */
@@ -468,9 +563,15 @@ public final class AutoMace {
 
 	/* ---------- mace selection ---------- */
 
-	private static int chooseMaceSlot(ClientPlayerEntity p, Module m, LivingEntity target) {
+	/**
+	 * Hotbar slot of the best mace for this moment, or -1 when no mace fits.
+	 * MANUAL + DENSITY picks nothing while not falling. MANUAL + BREACH always works.
+	 * AUTO uses the real fall distance and only picks Breach maces when not falling.
+	 */
+	private static int chooseMaceSlot(ClientPlayerEntity p, Module m, LivingEntity target, boolean falling) {
 		boolean manual = "MANUAL".equals(mode(m, "mace_selection"));
 		String wanted = mode(m, "mace_type");
+		if (manual && "DENSITY".equals(wanted) && !falling) return -1;
 		int bestSlot = -1;
 		double bestScore = -1.0;
 		for (int i = 0; i < 9; i++) {
@@ -479,15 +580,34 @@ public final class AutoMace {
 			int density = enchantLevel(stack, "density");
 			int breach = enchantLevel(stack, "breach");
 			if (manual) {
-				boolean match = ("BREACH".equals(wanted) && breach > 0) || ("DENSITY".equals(wanted) && density > 0);
-				double score = (match ? 1000.0 : 0.0) + density + breach;
+				if ("DENSITY".equals(wanted)) {
+					if (density <= 0) continue;
+					double score = density * 10.0;
+					if (score > bestScore) {
+						bestScore = score;
+						bestSlot = i;
+					}
+				} else {
+					if (breach <= 0) continue;
+					double score = (falling ? 0.0 : 5.0) + breach;
+					if (score > bestScore) {
+						bestScore = score;
+						bestSlot = i;
+					}
+				}
+				continue;
+			}
+			// Auto: when not falling only a Breach mace makes sense.
+			if (!falling) {
+				if (breach <= 0) continue;
+				double score = 5.0 + breach + (target == null ? 0.0 : target.getArmor() * 0.05);
 				if (score > bestScore) {
 					bestScore = score;
 					bestSlot = i;
 				}
 				continue;
 			}
-			// Auto: density scales with fall distance, breach scales with target armor.
+			// Falling: density scales with fall distance, breach scales with target armor.
 			double fall = Math.max(1.0, p.fallDistance);
 			int armor = target == null ? 0 : target.getArmor();
 			double score = Math.max(density * fall, breach * (2.0 + armor * 0.25)) + 0.01;
@@ -560,8 +680,7 @@ public final class AutoMace {
 	}
 
 	/** Queues the click steps that move an item from inventory slot invIdx onto the chest slot. */
-	private static void queueChestSwap(MinecraftClient client, int invIdx) {
-		ClientPlayerEntity p = client.player;
+	private static void queueChestSwap(ClientPlayerEntity p, int invIdx) {
 		int hotbar;
 		if (invIdx < 9) {
 			hotbar = invIdx;

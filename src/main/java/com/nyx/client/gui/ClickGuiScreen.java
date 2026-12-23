@@ -1257,7 +1257,9 @@ public class ClickGuiScreen extends Screen {
 			y = hudToggle(ctx, "hud.map.rounded", "ROUNDED CORNERS", sx, y, sw, mouseX, mouseY);
 			y = hudToggle(ctx, "hud.map.border", "BORDER", sx, y, sw, mouseX, mouseY);
 			y = hudHex(ctx, "hud.map.color", "MAP TINT/COLOR (HEX)", sx, y, sw, mouseX, mouseY);
-			ctx.drawText(textRenderer, "MAP IMAGE: config/nyx/donut_map.png (F5 IN EDITOR RELOADS)", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
+			ctx.drawText(textRenderer, "MAP: BUILT-IN DONUT SMP REGION MAP. RED DOT = YOUR POSITION.", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
+			y += 12;
+			ctx.drawText(textRenderer, "OPTIONAL: config/nyx/donut_map.png OVERRIDES THE MAP. F5 IN EDITOR RELOADS.", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
 			y += 16;
 		}
 		y = hudSection(ctx, "blockcount", "BLOCK COUNT", sx, y, sw, mouseX, mouseY);

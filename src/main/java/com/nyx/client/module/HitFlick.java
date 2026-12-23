@@ -4,6 +4,7 @@ import java.util.Random;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -27,8 +28,8 @@ import net.minecraft.util.math.MathHelper;
  */
 public final class HitFlick {
 	private static final Random RANDOM = new Random();
-	/** How long the view stays at the flick angle after a hit (about one tick). */
-	private static final long FLICK_HOLD_NANOS = 50_000_000L;
+	/** Shortest time the view stays at the flick angle (about one tick). */
+	private static final long MIN_HOLD_NANOS = 50_000_000L;
 
 	private static boolean flickActive = false;
 	private static boolean blinkStarted = false;
@@ -106,7 +107,16 @@ public final class HitFlick {
 
 		flickActive = true;
 		lastAttemptMillis = nowMs;
-		flickUntilNanos = System.nanoTime() + FLICK_HOLD_NANOS;
+		flickUntilNanos = System.nanoTime() + Math.max(MIN_HOLD_NANOS, delay * 1_000_000L);
+		// Tell the server the flicked view BEFORE the attack goes out, so the
+		// knockback is pushed along the flicked angle. Without this packet the
+		// server still thinks we look at the target.
+		try {
+			p.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(p.getEntityPos(), newYaw, savedPitch,
+					p.isOnGround(), p.horizontalCollision));
+		} catch (Exception ignored) {
+			// Connection not ready: the next move packet carries the angle.
+		}
 		if (bool(m, "blink")) {
 			Blink.begin();
 			blinkStarted = true;
@@ -125,7 +135,9 @@ public final class HitFlick {
 			return;
 		}
 		// A hit: keep the flick angle for the hold time and let the attack-packet go out.
-		flickUntilNanos = System.nanoTime() + FLICK_HOLD_NANOS;
+		Module m = Modules.get(Modules.HIT_FLICK);
+		long delay = m == null ? 0L : Math.max(0L, Math.round(num(m, "flick_delay")));
+		flickUntilNanos = System.nanoTime() + Math.max(MIN_HOLD_NANOS, delay * 1_000_000L);
 	}
 
 	/** Called once per rendered frame. Puts the view back after a flick. */
@@ -136,6 +148,11 @@ public final class HitFlick {
 				|| System.nanoTime() >= flickUntilNanos) {
 			restore(client == null ? null : client.player);
 		}
+	}
+
+	/** Called once per client tick as a fallback restore when no frame is drawn. */
+	public static void onTick(MinecraftClient client) {
+		onFrame(client);
 	}
 
 	/** Drops an active flick and stops packet holding (used when the module turns off). */

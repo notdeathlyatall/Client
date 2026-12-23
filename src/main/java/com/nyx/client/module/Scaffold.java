@@ -37,6 +37,8 @@ public final class Scaffold {
 	private static double lastEdgeMax = Double.NaN;
 	private static boolean wasSneaking = false;
 	private static boolean sneakCaptured = false;
+	private static double lastDx = 0.0;
+	private static double lastDz = 0.0;
 
 	private Scaffold() {
 	}
@@ -85,13 +87,24 @@ public final class Scaffold {
 		if (left) { dx += leftX; dz += leftZ; }
 		if (right) { dx -= leftX; dz -= leftZ; }
 		double len = Math.hypot(dx, dz);
-		if (len > 0) {
+		boolean moving = len > 0;
+		if (moving) {
 			dx /= len;
 			dz /= len;
+			lastDx = dx;
+			lastDz = dz;
+		} else if (lastDx != 0.0 || lastDz != 0.0) {
+			// Keys released (for example S or W): keep the last walking direction, so
+			// Scaffold keeps checking the edge and stays crouched while you stand there.
+			dx = lastDx;
+			dz = lastDz;
+		} else {
+			dx = fwdX;
+			dz = fwdZ;
 		}
 
-		boolean conditionsMet = conditionsMet(m, client, p, forward, back, left, right, originalSneak);
-		boolean active = conditionsMet && !p.getAbilities().flying && len > 0
+		boolean conditionsMet = conditionsMet(m, client, p, forward, back, left, right, originalSneak, moving);
+		boolean active = conditionsMet && !p.getAbilities().flying
 				&& closeToEdge(client, p, dx, dz, currentEdgeDistance);
 
 		boolean controlsSneak = controlsSneak(m);
@@ -180,7 +193,7 @@ public final class Scaffold {
 	}
 
 	private static boolean conditionsMet(Module m, MinecraftClient client, ClientPlayerEntity p,
-			boolean forward, boolean back, boolean left, boolean right, boolean sneak) {
+			boolean forward, boolean back, boolean left, boolean right, boolean sneak, boolean moving) {
 		if (!bool(m, "conditional")) return true;
 
 		float pitch = Math.max(-90f, Math.min(90f, p.getPitch()));
@@ -193,16 +206,18 @@ public final class Scaffold {
 		for (String choice : o.getSelectedChoices()) {
 			switch (choice) {
 				case "Left" -> {
-					if (!left) return false;
+					// Direction conditions only count while a movement key is down.
+					// After you let go, the last direction is used and the crouch stays.
+					if (moving && !left) return false;
 				}
 				case "Right" -> {
-					if (!right) return false;
+					if (moving && !right) return false;
 				}
 				case "Forwards" -> {
-					if (!forward) return false;
+					if (moving && !forward) return false;
 				}
 				case "Backwards" -> {
-					if (!back) return false;
+					if (moving && !back) return false;
 				}
 				case "HoldingBlocks" -> {
 					if (!isPlaceable(p.getMainHandStack()) && !isPlaceable(p.getOffHandStack())) return false;
@@ -277,6 +292,8 @@ public final class Scaffold {
 		lastEdgeMin = Double.NaN;
 		lastEdgeMax = Double.NaN;
 		currentEdgeDistance = -1f;
+		lastDx = 0.0;
+		lastDz = 0.0;
 	}
 
 	private static boolean bool(Module m, String id) {

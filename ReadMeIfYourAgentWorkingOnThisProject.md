@@ -31,14 +31,14 @@ Read it fully, then read `README.md` for the user facing docs.
 | `config/NyxConfig.java` | Config data: menu key, per-module keybinds (`moduleKeys`), option values, theme, `hudPos`, `favorites`. |
 | `config/ConfigManager.java` | Load/save `config/nyx.json`, normalize, named profiles in `config/nyx/configs/<name>.json`. |
 | `gui/ClickGuiScreen.java` | The whole Click GUI. Sidebar (sections with modules, ALL, ENABLED, FAVORITES, SETTINGS), search bar, module cards, settings pages (GENERAL, THEME, HUD, FRIENDS), text edit modes. |
-| `gui/UiSound.java` | Custom UI sounds (hover, click, toggle, favorite, open, close, scroll, slider, type, error, notify). Files: `assets/nyx/sounds/ui/*.ogg` + `assets/nyx/sounds.json`. Toggle key `ui.sounds`. |
+| `gui/UiSound.java` | Custom UI sounds (hover, click, toggle, favorite, open, close, scroll, slider, type, error, notify). Files: `assets/nyx/sounds/ui/*.ogg` + `assets/nyx/sounds.json`. Toggle key `ui.sounds`. `registerAll()` runs at client start and registers all 12 events in `Registries.SOUND_EVENT` (in a try/catch, so a frozen registry still works). |
 | `notify/NotificationManager.java` | Notification cards on the HUD (slide in, fade out), notify sound, helpers `info/success/error/warn/moduleToggle`. Settings `hud.notifications.*`. |
 | `theme/ThemeManager.java` | Palettes (11 presets + Custom), glass, opacity, blur, HEX colors, `palette()` helper. |
-| `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map), options, positions, reset. |
+| `hud/HudManager.java` | HUD draw (FPS, Ping, ArrayList, Donut SMP map with position dot), options, positions, reset. The map image is bundled at `assets/nyx/textures/hud/donut_map.png` (9 x 9 region grid, 900 x 900). A file at `config/nyx/donut_map.png` overrides it. Default map bounds `hud.map.cal` = `-225000,225000,-225000,225000`. Zoom above 1 pans to keep the player dot centered. |
 | `hud/HudEditorScreen.java` | HUD edit mode: drag, map resize, snap, resets, ESC back to HUD settings. |
 | `module/Modules.java` | Module list and every option. Module ids are constants here. |
 | `module/Module.java`, `Option.java` | Module and option model (toggle, slider, number, mode, text, multi-select). |
-| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `Triggerbot.java`, `HitFlick.java`, `AutoMace.java`, `SnapTap.java`, `Scaffold.java` | Module logic. Triggerbot clicks on hover over a valid target. HitFlick turns the view during an attack and Blink holds packets. AutoMace selects and swaps maces, aims, attacks, swaps Elytra and counters shields. Scaffold manages sneaking at edges and the block count HUD. |
+| `module/AimAssist.java`, `AutoClicker.java`, `BlockHit.java`, `Triggerbot.java`, `HitFlick.java`, `AutoMace.java`, `SpearLunge.java`, `SnapTap.java`, `Scaffold.java`, `GodBridge.java`, `TellyBridge.java` | Module logic. Triggerbot clicks on hover over a valid target. HitFlick turns the view during an attack, sends the flicked look before the attack packet and Blink holds packets. AutoMace selects and swaps maces, aims per frame, attacks with a click limit, swaps Elytra by equipped stack and counters shields. SpearLunge jabs with a Lunge spear on its bind press. Scaffold manages sneaking at edges and the block count HUD. GodBridge places blocks under the next step while walking. TellyBridge jumps and places blocks under the player. |
 | `module/Blink.java` | Short packet hold for HitFlick Blink; queue and flush only, no invented packets. Mixin: `mixin/ClientConnectionMixin.java`. |
 | `module/Category.java` | Sidebar sections: COMBAT, MOVEMENT, RENDER, UTILITY, WORLD, INVENTORY, NETWORK, MINIGAMES, OTHER, MACRO (currently empty), DONUTSMP. |
 | `friends/FriendsManager.java` | Friends list in config text `friends.list`. |
@@ -70,13 +70,15 @@ export GRADLE_USER_HOME=/workspace/homes/b0ca701ebddc12b86d572193/.gradle
 
 - `net.minecraft.item.SwordItem` does not exist. Check swords by item id path: `Registries.ITEM.getId(item).getPath().endsWith("_sword")`.
 - `SoundEvents.UI_BUTTON_CLICK` is a `RegistryEntry.Reference<SoundEvent>`. Use `PositionedSoundInstance.ui(entry, pitch)`.
-- Custom sounds do not need registry entries. Use `SoundEvent.of(Identifier.of("nyx", "ui.hover"))` with `PositionedSoundInstance.ui(SoundEvent, pitch)`. The event must exist in `assets/nyx/sounds.json` and the file in `assets/nyx/sounds/<path>.ogg` (OGG Vorbis).
+- Custom sounds do not need registry entries. Use `SoundEvent.of(Identifier.of("nyx", "ui.hover"))` with `PositionedSoundInstance.ui(SoundEvent, pitch)`. The event must exist in `assets/nyx/sounds.json` and the file in `assets/nyx/sounds/<path>.ogg` (OGG Vorbis). The OGG files must be Vorbis, not Opus. `UiSound.registerAll()` also registers the events in a try/catch so a frozen registry does not crash the client.
 - `MinecraftClient.doAttack()Z` and `doItemUse()V` are private. BlockHit hooks them with mixins. `doAttack` RETURN covers manual clicks and AutoClicker clicks.
 - `ctx.getMatrices()` is a `Matrix3x2fStack` (`pushMatrix`, `translate`, `scale`, `popMatrix`).
 - GUI textures: `ctx.drawGuiTexture(RenderPipeline, Identifier, x, y, w, h)`.
 - Glass blur uses vanilla `Screen.applyBlur(ctx)`. It needs the video setting *Menu Background Blurriness* at 1 or more. The theme Blur slider only turns blur on or off.
 - Ping: `mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid()).getLatency()`.
-- The Donut SMP map image is loaded from `config/nyx/donut_map.png` as texture `nyx:donut_map`. No map data ships with the mod. The player marker needs config text `hud.map.cal` = `minX,maxX,minZ,maxZ`.
+- The Donut SMP map has a bundled image at `assets/nyx/textures/hud/donut_map.png` (9 x 9 region grid from public DonutSMP region data: region size 50,000, offset 225,000, 900 x 900 px, 100 px per cell). `loadMapIfNeeded` uses `config/nyx/donut_map.png` when it exists, else the bundled stream. Texture id `nyx:donut_map`. Default `hud.map.cal` = `-225000,225000,-225000,225000`. Zoom > 1 pans to keep the player centered. `HudManager.worldToMap` converts world X/Z to 0..1.
+- HitFlick sends `PlayerMoveC2SPacket.Full(pos, flickedYaw, pitch, onGround, horizontalCollision)` BEFORE `Blink.begin()` and before the attack packet, because the server uses the last look for knockback. The camera also turns, and `HitFlick.onTick` (from `NyxClient.onEndTick`) and `HitFlick.onFrame` both restore the view after `max(50 ms, flick_delay)`.
+- SpearLunge is a TOGGLE module whose bind is a jab key while it is enabled: `NyxClient.handleModuleKeys` calls `SpearLunge.trigger(client)` instead of `m.toggle()` for `spear_lunge` (no toggle sound, no save). `SpearLunge.onFrame` runs from `MinecraftClientMixin.nyx$onFrame` and swaps back after `return_delay` ticks.
 - BlockHit "Lag" only extends the block hold time. It is not real network lag. Do not describe it as packet lag.
 - Module keybinds live in config map `moduleKeys` (module id to GLFW key code). `NyxClient.handleModuleKeys` polls the bound keys each client tick and toggles the module on press edge only when no screen is open and the window is focused. The KEYBIND row is drawn at the bottom of every expanded module card in `ClickGuiScreen`.
 - `LivingEntity.isGliding()` / `stopGliding()` replaced the old fall-flying names. Mace smash check: in air, not climbing, not in water, not gliding, `fallDistance > 1.5`.
@@ -137,4 +139,5 @@ These are the open requests from the project owner. Do them in this order.
 - Friends and config profiles.
 - Scaffold legit mode, Conditions multi-select, block count HUD and array list values.
 - Triggerbot clicks, timing, target filters and the new array list values.
+- SpearLunge, GodBridge, TellyBridge, the Scaffold crouch fix, the HitFlick fixing packets and the built-in Donut SMP region map with its red dot.
 - All of these compile and build. None of them has been seen in a running game.

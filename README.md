@@ -8,7 +8,7 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 - Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other, Macro, Donut SMP**, plus **ALL**, **ENABLED** and **FAVORITES**.
 - **MACRO** is a new section for macro modules. It is empty for now.
 - **Search bar** under the header: type to filter modules in the open section.
-- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**. Utility: **Scaffold**, **AutoMace**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
+- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**, **GodBridge**, **TellyBridge**. Utility: **Scaffold**, **AutoMace**, **SpearLunge**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Hard pixel edges and Minecraft's pixel font. No blur, no smooth effects.
 - Config is saved to `config/nyx.json` (keybind and module values).
@@ -91,7 +91,7 @@ Scaffold has one mode: legit. It sneaks for you when you get close to the edge o
 | Pitch Max | slider -90–90 deg | 90 deg | Top of the pitch range. |
 | Block Count | toggle | on | Show the block count HUD at the center of the screen. |
 
-Scaffold picks a new random edge distance from the Min..Max range after each sneak. The Block Count HUD counts placeable blocks in your inventory and off hand. It shows in HUD settings as **BLOCK COUNT** and can be moved in the HUD editor.
+Scaffold picks a new random edge distance from the Min..Max range after each sneak. When you release the movement keys (for example S or W), Scaffold keeps the last walking direction, keeps checking the edge and stays crouched while you stand there. It stops crouching once you are away from the edge. The Block Count HUD counts placeable blocks in your inventory and off hand. It shows in HUD settings as **BLOCK COUNT** and can be moved in the HUD editor.
 
 ### Movement — Snap Tap
 
@@ -152,7 +152,7 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 
 ### Combat — HitFlick
 
-Flicks your view off the target and back during an attack to alter the knockback angle. Works for manual clicks and for clicks from AutoClicker or Triggerbot, because all clicks go through the vanilla attack. The flick turns the view by the Angle when the attack starts. On a hit the view stays at the flick angle for about one tick, then returns. On a failed attack the view returns at once.
+Flicks your view off the target and back during an attack to alter the knockback angle. Works for manual clicks and for clicks from AutoClicker or Triggerbot, because all clicks go through the vanilla attack. The flick turns your camera by the Angle and sends that look to the server BEFORE the attack packet, so the server uses the flicked look for the knockback. On a hit the view stays flicked for the Flick Delay time (at least 50 ms), then returns to the old view. On a failed attack the view returns at once. The return runs in the frame loop and in the client tick loop, so the camera always comes back.
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
@@ -175,7 +175,7 @@ Flicks your view off the target and back during an attack to alter the knockback
 
 ### Utility — AutoMace
 
-Selects and swaps to an appropriate mace when attacking. While you fall for a mace smash it can aim at the nearest valid target, attack automatically, swap Elytra for a chestplate and counter shields. It needs a mace in your hotbar. Hotbar swaps change your selected slot. Armor swaps use normal inventory clicks on your own inventory, one click per tick. Attacks are normal left-button clicks through the vanilla mouse handler.
+Selects and swaps to an appropriate mace when attacking. While you fall for a mace smash it can aim at the nearest valid target, attack automatically, swap Elytra for a chestplate and counter shields. It needs a mace in your hotbar. Hotbar swaps change your selected slot, and the mace is only selected while you are close to the target (near its head). The aim moves smoothly with the real frame time. Hotbar swaps change your selected slot. Armor swaps use normal inventory clicks on your own inventory, one click per tick. Attacks are normal left-button clicks through the vanilla mouse handler, one click per charged cooldown and at most Max Clicks per fall.
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
@@ -187,17 +187,19 @@ Selects and swaps to an appropriate mace when attacking. While you fall for a ma
 | Ignore Behind Walls | toggle | on | Ignore targets you cannot see. |
 | Aim | toggle | off | Aims at the nearest valid target while you fall for a smash. |
 | Silent Aim | toggle | off | Turns your view only for the attack and puts it back after about two ticks. Your camera does not stay on the target. Shown when Aim is on. |
-| Aim Range | slider 1–6 m | 4.5 m | Max horizontal distance at which AutoMace looks for a target. |
+| Aim Speed | slider 1–100 % | 35 % | How fast the view closes the angle each rendered frame. Low = smooth, high = strong lock. The rate doubles while a smash is ready. Shown when Aim is on. |
+| Aim Range | slider 1–6 m | 4.5 m | Max horizontal distance at which AutoMace looks for a target and swaps to a mace. |
 | Attack | toggle | on | Attacks a valid mace target automatically while you fall. |
-| Extra Delay | slider -10–10 t | 0 t | Extra delay after the attack cooldown. Negative values attack early. A valid mace smash skips the cooldown and this delay. |
-| Auto Unequip Elytra | toggle | off | Swaps your Elytra for a chestplate when diving at a target, so the fall counts as a mace smash. |
-| Re-equip Elytra | toggle | on | Puts the Elytra back on after the smash. Shown when Auto Unequip Elytra is on. |
+| Max Clicks | slider 1–10 | 3 | Most attacks in one fall. Each click waits for the full attack cooldown, so it never spams. |
+| Extra Delay | slider -10–10 t | 0 t | Extra delay after the attack cooldown. Negative values attack early. The mace smash does not skip the cooldown. |
+| Auto Unequip Elytra | toggle | off | Swaps your Elytra for a chestplate only while you dive at a target that is close and visible, so the fall counts as a mace smash. Swaps are spaced at least 15 ticks apart. |
+| Re-equip Elytra | toggle | on | Puts the Elytra back on after you land. Shown when Auto Unequip Elytra is on. |
 | Smash Only | toggle | off | Only swaps to a mace when the fall will count as a smash attack. |
 | Minimum Fall Distance | slider 0–10 m | 1.5 m | Minimum distance you must fall before AutoMace activates. |
-| Mace Selection | MANUAL / AUTO | MANUAL | MANUAL: uses a Density or Breach mace from Mace Type. AUTO: picks the best mace for your fall distance and the target's armor. |
-| Mace Type | DENSITY / BREACH | DENSITY | Mace to use when Mace Selection is MANUAL. |
+| Mace Selection | MANUAL / AUTO | MANUAL | MANUAL: uses a Density or Breach mace from Mace Type. AUTO: picks the best mace for your fall distance and the target's armor; only Breach maces when you are not falling. |
+| Mace Type | DENSITY / BREACH | DENSITY | Mace to use when Mace Selection is MANUAL. A Density mace is never selected while you are not falling. |
 | Counter Shields | toggle | off | Counters players who block with a shield. |
-| Stun Slam | toggle | on | Hits with an axe to break the shield, then follows with a mace hit. Needs an axe in your hotbar. |
+| Stun Slam | toggle | on | First hits with an axe to stun the shield, then hits with the mace after Stun Slam Delay. Needs the crosshair on the target and an axe in your hotbar. The click timer is cleared before each hit, so both hits go out on time. |
 | Stun Slam Chance | slider 0–100 % | 50 % | Chance that the stun slam starts on a shielded target. |
 | Stun Slam Delay | slider 0–20 t | 3 t | Delay in ticks between the axe hit and the mace hit. |
 | Shield Drain | toggle | off | Repeatedly hits the shield with the mace while you fall. |
@@ -205,6 +207,25 @@ Selects and swaps to an appropriate mace when attacking. While you fall for a ma
 | Notifications | toggle | on | Shows a notification when a smash or stun slam fails. |
 | Limit to Items | toggle | off | Only works while you hold a listed item. Empty list = any item in hand. |
 | Limit Items List | text | empty | Items AutoMace works with. Same format as the AimAssist list above. |
+
+### Utility — SpearLunge
+
+Swaps to a spear with the Lunge enchantment and jabs with it when the module bind is pressed and your attack cooldown is charged. The bind does not turn the module off while it is on: it is the jab key. Turn SpearLunge on and off in the Click GUI. The jab is a normal left-button click through the vanilla mouse handler, so Minecraft sends the real spear stab. SpearLunge is available on Minecraft 1.21.11 and later.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Return to Last Slot | toggle | on | Swaps back to the slot you were holding before the lunge. |
+| Return Delay | slider 0–40 t | 10 t | Delay before swapping back, in ticks. Shown when Return to Last Slot is on. |
+
+The module picks the spear with the highest Lunge level in your hotbar. A plain spear without Lunge is ignored. If the cooldown is not charged, the bind press does nothing.
+
+### Movement — GodBridge
+
+Places blocks under your next step while you walk, so you can bridge without looking down. Hold blocks in your main hand or off hand. If neither hand has blocks, GodBridge picks the hotbar slot with the most blocks. Each placement is a normal block use on a real neighbour block through Minecraft's interaction manager, at most one block per tick. You still walk with your own keys.
+
+### Movement — TellyBridge
+
+Jumps for you while you move and places blocks under you in the air, so you can bridge fast. Hold blocks in your main hand or off hand; if neither hand has blocks, TellyBridge picks the hotbar slot with the most blocks. The jump is a normal upward velocity and each placement is a normal block use through Minecraft's interaction manager, at most one block per tick. Blocks go only at the floor level you jumped from, never inside you.
 
 ### Other GUI additions
 
@@ -214,7 +235,7 @@ Selects and swaps to an appropriate mace when attacking. While you fall for a ma
 - **MACRO** sidebar section: for macro modules. It has no modules yet and shows **NO MODULES IN THIS SECTION**.
 - **DONUT SMP** sidebar section.
 - **FAVORITES** sidebar section: middle-click a module card to add or remove it. A favorite card shows a small accent dot.
-- **UI SOUNDS** toggle in Settings > GENERAL (on by default): custom NYX sounds for hover, click, toggle on/off, favorite, menu open/close, scroll, slider, typing, wrong input and notifications. The sound files are `assets/nyx/sounds/ui/*.ogg` and `assets/nyx/sounds.json`.
+- **UI SOUNDS** toggle in Settings > GENERAL (on by default): custom NYX sounds for hover, click, toggle on/off, favorite, menu open/close, scroll, slider, typing, wrong input and notifications. The sound files are `assets/nyx/sounds/ui/*.ogg` and `assets/nyx/sounds.json`. The sound events are registered when the client starts, so the game can resolve every sound.
 - **Notifications**: NYX shows a HUD notification card with the custom notify chime. Notifications appear for module on/off (click or keybind), config save/load, friend add/remove, wrong input and AutoMace smash or stun slam failures. Settings are in **Settings > HUD > NOTIFICATIONS**: show, show time in seconds, notification sound, background, border and title color HEX. All notices play the notify sound when the notification sound is on and UI SOUNDS is on. The `NOTIFICATIONS` HUD element can be moved in the HUD editor.
 - **Config profiles** in Settings > GENERAL: type a name, then SAVE or LOAD. Files live in `config/nyx/configs/<name>.json`.
 - **FRIENDS** settings tab: add or remove player names. Friends are ignored by BlockHit Predict. Names are saved in `config/nyx.json`.
@@ -240,7 +261,7 @@ Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 - **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`), `HITFLICK // DEGREES` (the Angle, for example `90°`), `AUTOMACE // HIT` (last mace smash result: `HIT` or `MISS`). Triggerbot has no array list value.
 - **HUD EDITOR** button opens grid edit mode: drag any element on the grid (including NOTIFICATIONS), drag the map corner handle to resize, right click an element to reset its position, click **GRID SNAP** in the header or press **G** to toggle snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
 - FPS comes from Minecraft's own FPS counter. Ping comes from the server player list entry; singleplayer shows `--` and a missing connection shows `N/A`.
-- **Donut SMP region map**: NYX ships no map data and no invented position. Put your own map image at `config/nyx/donut_map.png` (use the Donut SMP map image you are allowed to use). Without that file the widget shows `NO MAP IMAGE`. The player marker is drawn only when the map is loaded and you set real world bounds in config text `hud.map.cal` as `minX,maxX,minZ,maxZ` for the image; nothing is drawn without that calibration.
+- **Donut SMP region map**: NYX includes a built-in region map image (`assets/nyx/textures/hud/donut_map.png`). It shows the 9 x 9 DonutSMP region grid (region numbers, 50,000 blocks per region) for the Overworld border from -225,000 to 225,000 on X and Z. A red dot marks where you are. The default world bounds are `-225000,225000,-225000,225000`; config text `hud.map.cal` as `minX,maxX,minZ,maxZ` overrides them for another image. When zoom is above 1, the map pans so your dot stays in the middle. Put your own map at `config/nyx/donut_map.png` to override the built-in image.
 
 ## Controls
 

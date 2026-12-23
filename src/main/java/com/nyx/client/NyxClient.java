@@ -9,10 +9,12 @@ import com.nyx.client.gui.ClickGuiScreen;
 import com.nyx.client.gui.UiSound;
 import com.nyx.client.hud.HudManager;
 import com.nyx.client.module.AutoClicker;
+import com.nyx.client.module.HitFlick;
 import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
 import com.nyx.client.module.Option;
+import com.nyx.client.module.SpearLunge;
 import com.nyx.client.module.OptionType;
 import com.nyx.client.notify.NotificationManager;
 
@@ -36,6 +38,7 @@ public class NyxClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		UiSound.registerAll();
 		ConfigManager.load();
 		loadModules();
 
@@ -51,6 +54,7 @@ public class NyxClient implements ClientModInitializer {
 
 	private static void onEndTick(MinecraftClient client) {
 		AutoClicker.onTick();
+		HitFlick.onTick(client);
 		handleModuleKeys(client);
 
 		boolean down = InputUtil.isKeyPressed(client.getWindow(), ConfigManager.get().menuKey);
@@ -87,6 +91,11 @@ public class NyxClient implements ClientModInitializer {
 			boolean was = Boolean.TRUE.equals(MODULE_KEY_HELD.get(m.getId()));
 			MODULE_KEY_HELD.put(m.getId(), down);
 			if (down && !was && canToggle) {
+				if (Modules.SPEAR_LUNGE.equals(m.getId())) {
+					// SpearLunge uses its bind as a jab key while it is on.
+					SpearLunge.trigger(client);
+					continue;
+				}
 				m.toggle();
 				saveAll();
 				UiSound.toggle(m.isEnabled());

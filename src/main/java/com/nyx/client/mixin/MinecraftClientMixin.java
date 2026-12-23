@@ -3,10 +3,13 @@ package com.nyx.client.mixin;
 import com.nyx.client.module.AimAssist;
 import com.nyx.client.module.AutoClicker;
 import com.nyx.client.module.AutoMace;
+import com.nyx.client.module.GodBridge;
 import com.nyx.client.module.HitFlick;
+import com.nyx.client.module.TellyBridge;
 import com.nyx.client.module.BlockHit;
 import com.nyx.client.module.Scaffold;
 import com.nyx.client.module.SnapTap;
+import com.nyx.client.module.SpearLunge;
 import com.nyx.client.module.Triggerbot;
 
 import net.minecraft.client.MinecraftClient;
@@ -32,7 +35,10 @@ public abstract class MinecraftClientMixin {
 		AutoClicker.onFrame(client);
 		BlockHit.onFrame(client);
 		Scaffold.onFrame(client);
+		GodBridge.onFrame(client);
+		TellyBridge.onFrame(client);
 		SnapTap.onFrame(client);
+		SpearLunge.onFrame(client);
 		Triggerbot.onFrame(client);
 		AutoMace.onFrame(client);
 		HitFlick.onFrame(client);

@@ -113,6 +113,8 @@ Right clicker is **not** a separate module. Right click is the **Right Click** o
 # 6. MOVEMENT
 
 - Scaffold
+- [INCOMPLETE] GodBridge
+- [INCOMPLETE] TellyBridge
 - [INCOMPLETE] Sprint
 - [INCOMPLETE] Safe Walk
 - [INCOMPLETE] Step
@@ -267,6 +269,10 @@ Right clicker is **not** a separate module. Right click is the **Right Click** o
 - [INCOMPLETE] Mod Information
 - [INCOMPLETE] Custom Crosshair
 - [INCOMPLETE] Better Tab List
+
+# 13. UTILITY
+
+- [INCOMPLETE] SpearLunge
 
 ---
 

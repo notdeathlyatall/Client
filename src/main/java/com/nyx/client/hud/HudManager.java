@@ -68,6 +68,10 @@ public final class HudManager {
 
 	// Map image state
 	private static final Identifier MAP_ID = Identifier.of("nyx", "donut_map");
+	/** Built-in map image. It shows the 9 x 9 DonutSMP region grid. */
+	private static final String BUNDLED_MAP = "/assets/nyx/textures/hud/donut_map.png";
+	/** DonutSMP Overworld bounds: X and Z from -225000 to 225000. */
+	private static final String DEFAULT_MAP_CAL = "-225000,225000,-225000,225000";
 	private static boolean mapTried = false;
 	private static boolean mapLoaded = false;
 	private static int mapTexW = 0, mapTexH = 0;
@@ -616,18 +620,27 @@ public final class HudManager {
 	private static void loadMapIfNeeded(MinecraftClient mc) {
 		if (mapTried) return;
 		mapTried = true;
-		Path p = mapPath();
-		if (!Files.exists(p)) {
-			mapLoaded = false;
-			return;
-		}
-		try (InputStream in = Files.newInputStream(p)) {
-			NativeImage img = NativeImage.read(in);
-			mapTexW = img.getWidth();
-			mapTexH = img.getHeight();
-			NativeImageBackedTexture tex = new NativeImageBackedTexture(() -> "nyx_donut_map", img);
-			mc.getTextureManager().registerTexture(MAP_ID, tex);
-			mapLoaded = true;
+		try {
+			// A file in config/nyx/donut_map.png wins. Without it, use the built-in map.
+			InputStream in;
+			Path p = mapPath();
+			if (Files.exists(p)) {
+				in = Files.newInputStream(p);
+			} else {
+				in = HudManager.class.getResourceAsStream(BUNDLED_MAP);
+			}
+			if (in == null) {
+				mapLoaded = false;
+				return;
+			}
+			try (InputStream stream = in) {
+				NativeImage img = NativeImage.read(stream);
+				mapTexW = img.getWidth();
+				mapTexH = img.getHeight();
+				NativeImageBackedTexture tex = new NativeImageBackedTexture(() -> "nyx_donut_map", img);
+				mc.getTextureManager().registerTexture(MAP_ID, tex);
+				mapLoaded = true;
+			}
 		} catch (Exception e) {
 			mapLoaded = false;
 		}
@@ -664,10 +677,20 @@ public final class HudManager {
 			int drawSize = (int) Math.round(size * zoom);
 			int ox = x - (drawSize - size) / 2;
 			int oy = y - (drawSize - size) / 2;
+			if (zoom > 1.0 && mc.player != null) {
+				// Zoomed in: pan the map so your dot stays in the middle.
+				double[] uv = worldToMap(mc.player.getX(), mc.player.getZ());
+				if (uv != null) {
+					ox = (int) Math.round(x + size / 2.0 - uv[0] * drawSize);
+					oy = (int) Math.round(y + size / 2.0 - uv[1] * drawSize);
+					ox = Math.max(x + size - drawSize, Math.min(x, ox));
+					oy = Math.max(y + size - drawSize, Math.min(y, oy));
+				}
+			}
 			ctx.enableScissor(x, y, x + size, y + size);
 			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MAP_ID, ox, oy, drawSize, drawSize);
 			ctx.disableScissor();
-			drawPlayerMarker(ctx, mc, x, y, size, zoom);
+			drawPlayerMarker(ctx, mc, x, y, size, ox, oy, drawSize);
 		} else {
 			// Honest empty state: no map image provided yet.
 			String l1 = "NO MAP IMAGE";
@@ -703,16 +726,15 @@ public final class HudManager {
 	}
 
 	/**
-	 * Draws the player marker only when the map is loaded and the user has set real
-	 * world-coordinate bounds for the image: config text "hud.map.cal" = "minX,maxX,minZ,maxZ".
-	 * Nothing is drawn without that calibration, so no position is ever invented.
+	 * Converts world X and Z to map positions (0..1, 0..1). The calibration comes from
+	 * config text "hud.map.cal" = "minX,maxX,minZ,maxZ". The DonutSMP Overworld bounds
+	 * (-225000..225000 on X and Z) are the default, so the dot works at once.
 	 */
-	private static void drawPlayerMarker(DrawContext ctx, MinecraftClient mc, int x, int y, int size, double zoom) {
-		if (mc.player == null) return;
-		String cal = text("hud.map.cal", "");
-		if (cal == null || cal.isEmpty()) return;
+	private static double[] worldToMap(double px, double pz) {
+		String cal = text("hud.map.cal", DEFAULT_MAP_CAL);
+		if (cal == null || cal.isBlank()) cal = DEFAULT_MAP_CAL;
 		String[] parts = cal.split(",");
-		if (parts.length != 4) return;
+		if (parts.length != 4) return null;
 		double minX, maxX, minZ, maxZ;
 		try {
 			minX = Double.parseDouble(parts[0].trim());
@@ -720,23 +742,29 @@ public final class HudManager {
 			minZ = Double.parseDouble(parts[2].trim());
 			maxZ = Double.parseDouble(parts[3].trim());
 		} catch (NumberFormatException e) {
-			return;
+			return null;
 		}
-		double px = mc.player.getX(), pz = mc.player.getZ();
-		if (maxX <= minX || maxZ <= minZ) return;
+		if (maxX <= minX || maxZ <= minZ) return null;
 		double u = (px - minX) / (maxX - minX);
 		double v = (pz - minZ) / (maxZ - minZ);
-		if (u < 0 || u > 1 || v < 0 || v > 1) return;
-		int drawSize = (int) Math.round(size * zoom);
-		int ox = x - (drawSize - size) / 2;
-		int oy = y - (drawSize - size) / 2;
-		int mx = ox + (int) Math.round(u * drawSize);
-		int my = oy + (int) Math.round(v * drawSize);
+		if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+		return new double[] { u, v };
+	}
+
+	/** Draws your position dot on the map. */
+	private static void drawPlayerMarker(DrawContext ctx, MinecraftClient mc, int x, int y, int size,
+			int ox, int oy, int drawSize) {
+		if (mc.player == null || drawSize <= 0) return;
+		double[] uv = worldToMap(mc.player.getX(), mc.player.getZ());
+		if (uv == null) return;
+		int mx = ox + (int) Math.round(uv[0] * drawSize);
+		int my = oy + (int) Math.round(uv[1] * drawSize);
 		if (mx < x || mx > x + size || my < y || my > y + size) return;
-		ThemeManager.Palette pal = ThemeManager.palette();
-		ctx.fill(mx - 3, my - 3, mx + 4, my + 4, 0xFF000000);
-		ctx.fill(mx - 2, my - 2, mx + 3, my + 3, pal.primary);
-		ctx.fill(mx - 1, my - 1, mx + 2, my + 2, pal.accent);
+		// White halo, a dark ring and a red dot, so your position is easy to find.
+		ctx.fill(mx - 5, my - 5, mx + 6, my + 6, 0xFF000000);
+		ctx.fill(mx - 4, my - 4, mx + 5, my + 5, 0xFFFFFFFF);
+		ctx.fill(mx - 3, my - 3, mx + 4, my + 4, 0xFFFF2D2D);
+		ctx.fill(mx - 1, my - 1, mx + 2, my + 2, 0xFFFFFFFF);
 	}
 
 	/* ---------- Block count (Scaffold) ---------- */
