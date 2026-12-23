@@ -33,8 +33,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
 /**
- * NYX click GUI. Purple and black, hard pixel edges, Minecraft's pixel font.
- * Left sidebar = sections. Right side = module cards or the Settings page.
+ * NYX click GUI. Rounded glass window, dark translucent panels, pill switches and
+ * soft sliders. Left sidebar = profile and sections. Right side = module cards or
+ * the Settings page. All click areas come from the same layout rects, so the look
+ * can change without changing how a control is used.
  */
 public class ClickGuiScreen extends Screen {
 	/* ---------- palette ---------- */
@@ -249,50 +251,51 @@ public class ClickGuiScreen extends Screen {
 
 	private int cardHeight(Module m) {
 		if (!m.getSettings().isEmpty()) {
-			int h = 28;
+			int h = 32;
 			if (m == expandedModule) {
-				h += 4 + optionsHeight(m) + 2 + 16 + 4;
+				h += 4 + optionsHeight(m) + 2 + 16 + 6;
 			}
 			return h;
 		}
 		return switch (m.getType()) {
 			case TOGGLE -> 42;
 			case SLIDER -> 54;
-			case MODE -> 50;
+			case MODE -> 54;
 		};
 	}
 
 	private void updateLayout() {
-		winW = Math.min(548, this.width - 12);
-		winH = Math.min(338, this.height - 12);
+		winW = Math.min(604, this.width - 12);
+		winH = Math.min(392, this.height - 12);
 		winX = (this.width - winW) / 2;
 		winY = (this.height - winH) / 2;
 
-		titleTop = winY + 3;
-		bodyTop = titleTop + TITLE_H + 2;
-		footerY = winY + winH - 3 - FOOTER_H;
+		titleTop = winY + 8;
+		bodyTop = titleTop + TITLE_H + 4;
+		footerY = winY + winH - 8 - FOOTER_H;
 
-		sidebarX = winX + 3;
-		sidebarW = winW < 460 ? 82 : 92;
-		contentX = sidebarX + sidebarW + 2;
-		contentRight = winX + winW - 3;
-		searchRect = new Rect(contentX + 10, bodyTop + 26, contentRight - contentX - 20, 16);
-		listTop = bodyTop + 48;
-		listBottom = footerY - 2;
+		sidebarX = winX + 10;
+		sidebarW = winW < 500 ? 88 : 106;
+		contentX = sidebarX + sidebarW + 12;
+		contentRight = winX + winW - 12;
+		int searchW = Math.min(156, Math.max(92, (contentRight - contentX) / 3));
+		searchRect = new Rect(contentRight - 12 - searchW, bodyTop + 5, searchW, 16);
+		listTop = bodyTop + 30;
+		listBottom = footerY - 4;
 
-		closeRect = new Rect(winX + winW - 3 - 8 - 14, titleTop + 6, 14, 14);
+		closeRect = new Rect(winX + winW - 10 - 6 - 16, titleTop + 3, 16, 16);
 
-		// Sidebar tabs: every tab except the pinned Settings tab, then Settings.
+		// Sidebar profile card, then tabs: every tab except the pinned Settings tab, then Settings.
 		navRects.clear();
-		int navTop = bodyTop + 8;
-		int navBottom = footerY - 8 - 22;
+		int navTop = bodyTop + 40;
+		int navBottom = footerY - 10 - 20;
 		int navCount = Math.max(0, tabs.size() - 1);
-		int navStep = 24;
-		int navH = 22;
+		int navStep = 22;
+		int navH = 18;
 		if (navCount > 0) {
 			int avail = navBottom - 4 - navTop;
-			navStep = Math.max(1, Math.min(24, avail / navCount));
-			navH = Math.max(1, Math.min(22, navStep - 2));
+			navStep = Math.max(1, Math.min(22, avail / navCount));
+			navH = Math.max(1, Math.min(18, navStep - 2));
 		}
 		int navY = navTop;
 		for (int i = 0; i < navCount; i++) {
@@ -415,7 +418,8 @@ public class ClickGuiScreen extends Screen {
 		if (ThemeManager.isGlass() && ThemeManager.blur() > 0 && this.client != null && this.client.world != null) {
 			this.applyBlur(ctx);
 		}
-		ctx.fill(0, 0, this.width, this.height, pal.backdrop);
+		// Soft dim over the world so the rounded glass window stands out.
+		ctx.fill(0, 0, this.width, this.height, withAlpha(pal.backdrop, 176));
 
 		drawWindow(ctx, mouseX, mouseY);
 		updateHover(mouseX, mouseY);
@@ -496,20 +500,20 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private void drawWindow(DrawContext ctx, int mouseX, int mouseY) {
-		int left = winX + 3;
-		int right = winX + winW - 3;
-		int innerTop = winY + 3;
-		int innerBottom = winY + winH - 3;
+		// Soft shadow layers, then the rounded glass window.
+		roundRect(ctx, winX + 4, winY + 8, winW, winH, 18, withAlpha(pal.black, 46));
+		roundRect(ctx, winX + 1, winY + 4, winW, winH, 16, withAlpha(pal.black, 70));
+		roundRect(ctx, winX, winY, winW, winH, 14, withAlpha(pal.white, 36));
+		roundRect(ctx, winX + 1, winY + 1, winW - 2, winH - 2, 13, withAlpha(pal.panel, 238));
 
-		// Hard offset shadows: purple rim first, then black.
-		ctx.fill(winX + 9, winY + 9, winX + winW + 9, winY + winH + 9, pal.primaryDim);
-		ctx.fill(winX + 6, winY + 6, winX + winW + 6, winY + winH + 6, pal.black);
-		// Frame: black ring, purple border, black inner line, dark panel.
-		ctx.fill(winX - 3, winY - 3, winX + winW + 3, winY + winH + 3, pal.black);
-		ctx.fill(winX, winY, winX + winW, winY + winH, pal.primaryLo);
-		ctx.fill(winX + 2, winY + 2, winX + winW - 2, winY + winH - 2, pal.black);
-		ctx.fill(left, innerTop, right, innerBottom, pal.panel);
+		// Sidebar glass panel.
+		int sideY = bodyTop - 2;
+		int sideH = footerY - sideY - 2;
+		roundRect(ctx, sidebarX - 2, sideY, sidebarW + 4, sideH, 12, withAlpha(pal.white, 18));
+		roundRect(ctx, sidebarX - 1, sideY + 1, sidebarW + 2, sideH - 2, 11, withAlpha(pal.panel2, 205));
 
+		int left = winX + 10;
+		int right = winX + winW - 10;
 		drawTitleBar(ctx, left, right, mouseX, mouseY);
 		drawSidebar(ctx, mouseX, mouseY);
 		drawContent(ctx, mouseX, mouseY);
@@ -518,53 +522,53 @@ public class ClickGuiScreen extends Screen {
 
 	private void drawTitleBar(DrawContext ctx, int left, int right, int mouseX, int mouseY) {
 		int top = titleTop;
-		int bottom = titleTop + TITLE_H;
-
-		// Pixel checkerboard
-		for (int gy = top; gy < bottom; gy += 4) {
-			for (int gx = left; gx < right; gx += 4) {
-				boolean light = (((gx - left) / 4) + ((gy - top) / 4)) % 2 == 0;
-				ctx.fill(gx, gy, Math.min(gx + 4, right), Math.min(gy + 4, bottom),
-						light ? pal.checkA : pal.checkB);
-			}
-		}
-		ctx.fill(left, bottom, right, bodyTop, pal.primaryLo);
-
-		// Pixel mark
-		int mx = left + 11;
-		int my = top + 9;
-		ctx.fill(mx + 1, my + 1, mx + 9, my + 9, pal.black);
-		ctx.fill(mx, my, mx + 8, my + 8, pal.primary);
-		ctx.fill(mx + 4, my + 4, mx + 8, my + 8, pal.primaryLo);
-
-		drawBold(ctx, "NYX // CLICK GUI", mx + 13, top + 9, pal.accent, true);
+		// Logo mark
+		int mx = left + 2;
+		int my = top + 2;
+		roundRect(ctx, mx, my, 16, 16, 5, pal.primary);
+		roundRect(ctx, mx + 4, my + 4, 8, 8, 2, withAlpha(pal.white, 235));
+		drawBold(ctx, "NYX", mx + 22, top + 4, pal.white, false);
+		ctx.drawText(textRenderer, "CLICK GUI", mx + 22 + textRenderer.getWidth("NYX") + 5, top + 4, withAlpha(pal.white, 115), false);
 
 		// Key chip
-		String keyText = "KEY // " + keyName(ConfigManager.get().menuKey);
-		int chipW = textRenderer.getWidth(keyText) + 8;
+		String keyText = "KEY  " + keyName(ConfigManager.get().menuKey);
+		int chipW = textRenderer.getWidth(keyText) + 14;
 		int chipX = closeRect.x - 8 - chipW;
-		int chipY = top + 6;
-		if (chipX > mx + 13 + 110) {
-			ctx.fill(chipX - 1, chipY - 1, chipX + chipW + 1, chipY + 15, pal.black);
-			ctx.fill(chipX, chipY, chipX + chipW, chipY + 14, pal.chipBg);
-			ctx.drawText(textRenderer, keyText, chipX + 4, chipY + 3, pal.accent, false);
+		if (chipX > mx + 120) {
+			roundRect(ctx, chipX, top + 2, chipW, 18, 9, withAlpha(pal.white, 20));
+			ctx.drawText(textRenderer, keyText, chipX + 7, top + 7, withAlpha(pal.white, 190), false);
 		}
 
 		// Close button
 		boolean hover = closeRect.contains(mouseX, mouseY);
-		ctx.fill(closeRect.x, closeRect.y, closeRect.right(), closeRect.bottom(), hover ? pal.accent : pal.line2);
-		ctx.fill(closeRect.x + 1, closeRect.y + 1, closeRect.right() - 1, closeRect.bottom() - 1, hover ? pal.primary : pal.chipBg);
+		roundRect(ctx, closeRect.x, closeRect.y, closeRect.w, closeRect.h, 8, hover ? pal.primary : withAlpha(pal.white, 22));
 		int xw = textRenderer.getWidth("X");
-		ctx.drawText(textRenderer, "X", closeRect.x + (14 - xw) / 2, closeRect.y + 3, hover ? pal.black : pal.accent, false);
+		ctx.drawText(textRenderer, "X", closeRect.x + (closeRect.w - xw) / 2, closeRect.y + 4, hover ? pal.white : withAlpha(pal.white, 190), false);
+
+		// Thin divider under the top bar.
+		roundRect(ctx, left, top + TITLE_H - 1, right - left, 1, 0, withAlpha(pal.white, 16));
 	}
 
 	private void drawSidebar(DrawContext ctx, int mouseX, int mouseY) {
-		ctx.fill(sidebarX, bodyTop, sidebarX + sidebarW, footerY, pal.panel2);
-		ctx.fill(sidebarX + sidebarW, bodyTop, sidebarX + sidebarW + 2, footerY, pal.line);
+		// Profile card at the top of the sidebar.
+		int px = sidebarX + 6;
+		int py = bodyTop + 2;
+		int avatar = 24;
+		roundRect(ctx, px, py, avatar, avatar, 8, pal.primary);
+		roundRect(ctx, px + 3, py + 3, avatar - 6, avatar - 6, 5, withAlpha(pal.accent, 130));
+		String playerName = "PLAYER";
+		if (client != null && client.getSession() != null) {
+			playerName = client.getSession().getUsername();
+		}
+		if (playerName == null || playerName.isEmpty()) playerName = "PLAYER";
+		String initial = playerName.substring(0, 1).toUpperCase(Locale.ROOT);
+		drawBold(ctx, initial, px + (avatar - textRenderer.getWidth(initial)) / 2, py + 8, pal.white, false);
+		drawBold(ctx, fitText(playerName.toUpperCase(Locale.ROOT), sidebarW - 42), px + avatar + 6, py + 3, pal.white, false);
+		ctx.drawText(textRenderer, "NYX CLIENT", px + avatar + 6, py + 14, withAlpha(pal.white, 110), false);
 
-		// Divider above the pinned Settings tab
+		// Divider above the pinned Settings tab.
 		Rect settingsRect = navRects.get(navRects.size() - 1);
-		ctx.fill(sidebarX, settingsRect.y - 8, sidebarX + sidebarW, settingsRect.y - 6, pal.line);
+		roundRect(ctx, sidebarX + 6, settingsRect.y - 7, sidebarW - 12, 1, 0, withAlpha(pal.white, 18));
 
 		for (int i = 0; i < tabs.size(); i++) {
 			Tab tab = tabs.get(i);
@@ -572,34 +576,33 @@ public class ClickGuiScreen extends Screen {
 			boolean active = tab.settings ? showingSettings
 					: (!showingSettings && (tab.view.equals("category") ? category == tab.category : view.equals(tab.view)));
 			boolean hover = r.contains(mouseX, mouseY);
+			int color = active ? pal.white : (hover ? withAlpha(pal.white, 235) : withAlpha(pal.white, 140));
 
 			if (active) {
-				ctx.fill(r.x, r.y, r.right(), r.bottom(), pal.primaryDim);
-				ctx.fill(r.x, r.y, r.x + 3, r.bottom(), pal.primary);
+				roundRect(ctx, r.x + 4, r.y, r.w - 8, r.h, 7, withAlpha(pal.primary, 95));
+				roundRect(ctx, r.x + 4, r.y, r.w - 8, r.h, 7, withAlpha(pal.white, 26));
+				roundRect(ctx, r.x + 6, r.y + r.h / 2 - 2, 4, 4, 2, pal.white);
 			} else if (hover) {
-				ctx.fill(r.x, r.y, r.right(), r.bottom(), pal.panel3);
+				roundRect(ctx, r.x + 4, r.y, r.w - 8, r.h, 7, withAlpha(pal.white, 16));
 			}
 
-			int ty = r.y + Math.max(4, (r.h - 8) / 2);
-			int blip = active ? pal.accent : (hover ? pal.text : pal.muted);
-			ctx.fill(r.x + 10, r.y + Math.max(4, (r.h - 4) / 2), r.x + 14, r.y + Math.max(4, (r.h - 4) / 2) + 4, blip);
-
-			int color = active ? pal.white : (hover ? pal.text : pal.muted);
-			if (active) {
-				drawBold(ctx, tab.label, r.x + 19, ty, color, true);
-			} else {
-				ctx.drawText(textRenderer, tab.label, r.x + 19, ty, color, true);
-			}
+			int iconX = r.x + 13;
+			int iconY = r.y + (r.h - 7) / 2;
+			drawTabIcon(ctx, tab, iconX, iconY, color);
+			int tx = iconX + 11;
+			int ty = r.y + Math.max(2, (r.h - 8) / 2);
+			String label = fitText(tab.label, r.right() - 5 - tx);
+			if (active) drawBold(ctx, label, tx, ty, color, false);
+			else ctx.drawText(textRenderer, label, tx, ty, color, false);
 		}
 	}
 
 	private void drawContent(DrawContext ctx, int mouseX, int mouseY) {
-		// Header
 		String title;
 		int count;
 		if (showingSettings) {
 			title = "SETTINGS";
-			count = 0;
+			count = -1;
 		} else {
 			title = switch (view) {
 				case "all" -> "ALL MODULES";
@@ -609,10 +612,14 @@ public class ClickGuiScreen extends Screen {
 			};
 			count = viewModules().size();
 		}
-		String sub = showingSettings ? "CLIENT CONFIG" : count + (count == 1 ? " MODULE" : " MODULES");
-		drawBold(ctx, title, contentX + 12, bodyTop + 9, pal.accent, true);
-		ctx.drawText(textRenderer, sub, contentRight - 12 - textRenderer.getWidth(sub), bodyTop + 10, pal.muted, false);
-		ctx.fill(contentX + 10, bodyTop + 22, contentRight - 10, bodyTop + 24, pal.line);
+		// Big page title like the reference, with the module count in small light text.
+		float titleScale = 1.35f;
+		drawScaledText(ctx, title, contentX + 12, bodyTop + 5, pal.white, titleScale, true);
+		if (count >= 0) {
+			String sub = count + (count == 1 ? " MODULE" : " MODULES");
+			int subX = contentX + 12 + (int) Math.ceil(textRenderer.getWidth(title) * titleScale) + 9;
+			ctx.drawText(textRenderer, sub, subX, bodyTop + 9, withAlpha(pal.white, 110), false);
+		}
 
 		if (showingSettings) {
 			drawSettings(ctx, mouseX, mouseY);
@@ -620,7 +627,7 @@ public class ClickGuiScreen extends Screen {
 		}
 		drawSearchBar(ctx, mouseX, mouseY);
 
-		// Module cards, clipped to the list viewport
+		// Module cards, clipped to the list viewport.
 		ctx.enableScissor(contentX, listTop, contentRight, listBottom);
 		for (Card c : cards) {
 			boolean hover = inList(mouseX, mouseY) && c.contains(mouseX, mouseY);
@@ -631,136 +638,129 @@ public class ClickGuiScreen extends Screen {
 		if (cards.isEmpty()) {
 			String empty = "NO MODULES IN THIS SECTION";
 			ctx.drawText(textRenderer, empty, contentX + (contentRight - contentX - textRenderer.getWidth(empty)) / 2,
-					listTop + Math.max(8, (listBottom - listTop) / 2 - 6), pal.muted, false);
+					listTop + Math.max(8, (listBottom - listTop) / 2 - 6), withAlpha(pal.white, 120), false);
 		}
 
-		// Scrollbar
+		// Rounded scrollbar.
 		if (maxScroll > 0) {
 			int viewH = listBottom - listTop;
 			int totalH = viewH + (int) maxScroll;
-			int thumbH = Math.max(14, (int) ((long) viewH * viewH / totalH));
-			int trackX = contentRight - 8;
-			ctx.fill(trackX, listTop, trackX + 4, listBottom, pal.scrollTrack);
+			int thumbH = Math.max(18, (int) ((long) viewH * viewH / totalH));
+			int trackX = contentRight - 5;
+			roundRect(ctx, trackX, listTop, 3, viewH, 2, withAlpha(pal.white, 22));
 			int thumbY = listTop + (int) Math.round((viewH - thumbH) * (scroll / maxScroll));
-			ctx.fill(trackX, thumbY, trackX + 4, thumbY + thumbH, pal.primaryDim);
-			ctx.fill(trackX, thumbY, trackX + 1, thumbY + thumbH, pal.primaryLo);
+			roundRect(ctx, trackX, thumbY, 3, thumbH, 2, withAlpha(pal.primary, 230));
 		}
 	}
 
 	private void drawSearchBar(DrawContext ctx, int mouseX, int mouseY) {
 		Rect r = searchRect;
 		boolean hover = r.contains(mouseX, mouseY);
-		ctx.fill(r.x - 1, r.y - 1, r.right() + 1, r.bottom() + 1, searchFocused ? pal.accent : (hover ? pal.hover : pal.line));
-		ctx.fill(r.x, r.y, r.right(), r.bottom(), pal.chipBg);
+		roundRect(ctx, r.x, r.y, r.w, r.h, 9, searchFocused ? withAlpha(pal.primary, 140) : withAlpha(pal.white, hover ? 44 : 24));
+		roundRect(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 8, withAlpha(pal.panel3, 220));
+		// Magnifier icon.
+		int ix = r.x + 7, iy = r.y + 4;
+		roundRect(ctx, ix, iy, 6, 6, 3, withAlpha(pal.white, 180));
+		roundRect(ctx, ix + 1, iy + 1, 4, 4, 2, withAlpha(pal.panel3, 255));
+		ctx.fill(ix + 5, iy + 5, ix + 7, iy + 7, withAlpha(pal.white, 180));
 		boolean placeholder = searchText.isEmpty();
-		String shown = searchFocused ? searchText + "_" : (placeholder ? "SEARCH MODULES..." : searchText);
-		ctx.drawText(textRenderer, fitText(shown, r.w - 22), r.x + 4, r.y + 4,
-				(placeholder && !searchFocused) ? pal.primaryDim : pal.text, false);
+		String shown = searchFocused ? searchText + "_" : (placeholder ? "Search..." : searchText);
+		ctx.drawText(textRenderer, fitText(shown, r.w - 38), r.x + 18, r.y + 4,
+				(placeholder && !searchFocused) ? withAlpha(pal.white, 100) : pal.white, false);
 		if (!searchText.isEmpty()) {
 			String clear = "X";
-			ctx.drawText(textRenderer, clear, r.right() - 6 - textRenderer.getWidth(clear), r.y + 4, hover ? pal.accent : pal.muted, false);
+			ctx.drawText(textRenderer, clear, r.right() - 10 - textRenderer.getWidth(clear), r.y + 4,
+					hover ? pal.white : withAlpha(pal.white, 140), false);
 		}
 	}
 
 	private void drawCard(DrawContext ctx, Card c, boolean hover, int mouseX, int mouseY) {
 		Module m = c.module;
 		boolean on = m.getType() == ModuleType.TOGGLE && m.isEnabled();
+		boolean expanded = m == expandedModule && !m.getSettings().isEmpty();
 
-		// Hard shadow
-		ctx.fill(c.x + 3, c.y + 3, c.x + c.w + 3, c.y + c.h + 3, pal.black);
-		// 2px border, inner fill
-		ctx.fill(c.x, c.y, c.x + c.w, c.y + c.h, on ? pal.primary : (hover ? pal.hover : pal.line));
-		ctx.fill(c.x + 2, c.y + 2, c.x + c.w - 2, c.y + c.h - 2, on ? pal.cardOnBg : pal.panel2);
-		if (on) ctx.fill(c.x + 2, c.y + 2, c.x + 4, c.y + c.h - 2, pal.primary);
-		if (isFavorite(m)) ctx.fill(c.x + c.w - 2 - 6, c.y + c.h - 2 - 4, c.x + c.w - 2 - 2, c.y + c.h - 2 - 2, pal.accent);
+		// Rounded glass card with a soft edge.
+		roundRect(ctx, c.x, c.y, c.w, c.h, 9, withAlpha(pal.white, on || hover ? 48 : 20));
+		roundRect(ctx, c.x + 1, c.y + 1, c.w - 2, c.h - 2, 8, withAlpha(on ? pal.cardOnBg : pal.panel2, on ? 240 : 208));
+		if (on) roundRect(ctx, c.x + 1, c.y + 1, c.w - 2, c.h - 2, 8, withAlpha(pal.primary, 36));
+		if (on) roundRect(ctx, c.x + 1, c.y + 8, 3, 13, 2, pal.primary);
+		if (isFavorite(m)) roundRect(ctx, c.x + c.w - 12, c.y + 8, 5, 5, 3, pal.accent);
 
-		if (!m.getSettings().isEmpty()) {
-			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? pal.white : pal.text, true);
+		if (expanded) {
+			drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 10, c.y + 8, pal.white, false);
 			String info = m.getInfo();
 			if (info != null) {
-				int ix = c.x + c.w - 8 - 24 - 4 - textRenderer.getWidth(info);
-				ctx.drawText(textRenderer, info, ix, c.y + 6, pal.muted, false);
+				int ix = c.x + c.w - 10 - 26 - 6 - textRenderer.getWidth(info);
+				ctx.drawText(textRenderer, info, ix, c.y + 8, withAlpha(pal.white, 130), false);
 			}
 			drawToggleSwitch(ctx, c, on);
-			ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 17, pal.muted, false);
-			if (m == expandedModule) {
-				String lastGroup = "";
-				for (SettingRect r : settingRects) {
-					if (r.module != m) continue;
-					String g = r.option.getGroup();
-					if (!g.isEmpty() && !g.equals(lastGroup)) {
-						ctx.drawText(textRenderer, g, r.x + 2, r.y - 12, pal.accent, false);
-					}
-					lastGroup = g;
-					drawOption(ctx, r, mouseX, mouseY);
+			ctx.drawText(textRenderer, fitText(m.getDescription(), c.w - 20), c.x + 10, c.y + 20, withAlpha(pal.white, 130), false);
+			String lastGroup = "";
+			for (SettingRect r : settingRects) {
+				if (r.module != m) continue;
+				String g = r.option.getGroup();
+				if (!g.isEmpty() && !g.equals(lastGroup)) {
+					ctx.drawText(textRenderer, g, r.x + 4, r.y - 11, withAlpha(pal.white, 110), false);
 				}
-				for (KeybindRect kr : keybindRects) {
-					if (kr.module == m) drawKeybind(ctx, kr, mouseX, mouseY);
-				}
+				lastGroup = g;
+				drawOption(ctx, r, mouseX, mouseY);
+			}
+			for (KeybindRect kr : keybindRects) {
+				if (kr.module == m) drawKeybind(ctx, kr, mouseX, mouseY);
 			}
 			return;
 		}
 
-		drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 8, c.y + 6, on ? pal.white : pal.text, true);
+		drawBold(ctx, m.getName().toUpperCase(Locale.ROOT), c.x + 10, c.y + 8, on ? pal.white : withAlpha(pal.white, 235), false);
 
 		switch (m.getType()) {
 			case TOGGLE -> {
-				int sw = 22, sh = 11;
-				int sx = c.x + c.w - 8 - sw;
-				int sy = c.y + 6;
-				ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, on ? pal.accent : pal.black);
-				ctx.fill(sx, sy, sx + sw, sy + sh, on ? pal.primaryLo : pal.off);
-				int kx = on ? sx + sw - 3 - 7 : sx + 3;
-				int ky = sy + 2;
-				ctx.fill(kx - 1, ky - 1, kx + 8, ky + 8, pal.black);
-				ctx.fill(kx, ky, kx + 7, ky + 7, on ? pal.white : pal.muted);
-				ctx.fill(kx, ky, kx + 7, ky + 1, on ? pal.accent : pal.knobHi);
-				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 19, pal.muted, false);
+				drawToggleSwitch(ctx, c, on);
+				ctx.drawText(textRenderer, fitText(m.getDescription(), c.w - 20), c.x + 10, c.y + 21, withAlpha(pal.white, 130), false);
 			}
 			case SLIDER -> {
 				String val = m.formatValue();
-				ctx.drawText(textRenderer, val, c.x + c.w - 8 - textRenderer.getWidth(val), c.y + 6, pal.accent, true);
-				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 18, pal.muted, false);
-
-				int tx = c.x + 8, tw = c.w - 16, ty = c.y + 36, th = 6;
-				ctx.fill(tx - 1, ty - 1, tx + tw + 1, ty + th + 1, pal.black);
-				for (int bx = 0, i = 0; bx < tw; bx += 4, i++) {
-					ctx.fill(tx + bx, ty, tx + Math.min(bx + 4, tw), ty + th, i % 2 == 0 ? pal.line2 : pal.trackAlt);
-				}
-				double ratio = (m.getValue() - m.getMin()) / (m.getMax() - m.getMin());
-				int fillW = (int) Math.round(tw * ratio);
-				if (fillW > 0) {
-					ctx.fill(tx, ty, tx + fillW, ty + th, pal.primaryLo);
-					ctx.fill(tx, ty, tx + fillW, ty + 1, pal.primary);
-				}
-				int kx = tx + (int) Math.round((tw - 4) * ratio);
-				ctx.fill(kx - 1, ty - 3, kx + 5, ty + 9, pal.black);
-				ctx.fill(kx, ty - 2, kx + 4, ty + 8, pal.accent);
-				ctx.fill(kx, ty - 2, kx + 4, ty - 1, pal.white);
+				ctx.drawText(textRenderer, val, c.x + c.w - 10 - textRenderer.getWidth(val), c.y + 8, pal.accent, false);
+				ctx.drawText(textRenderer, fitText(m.getDescription(), c.w - 20), c.x + 10, c.y + 21, withAlpha(pal.white, 130), false);
+				int tx = c.x + 10, tw = c.w - 20;
+				drawSliderTrack(ctx, tx, c.y + 41, tw, (m.getValue() - m.getMin()) / (m.getMax() - m.getMin()));
 			}
 			case MODE -> {
-				ctx.drawText(textRenderer, m.getDescription(), c.x + 8, c.y + 18, pal.muted, false);
-				int bx = c.x + 8, bw = c.w - 16, by = c.y + 31, bh = 14;
-				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, hover ? pal.primary : pal.line2);
-				ctx.fill(bx, by, bx + bw, by + bh, hover ? pal.panel3 : pal.chipBg);
-				ctx.drawText(textRenderer, m.getMode(), bx + 5, by + 3, pal.accent, true);
-				String arrows = "< >";
-				ctx.drawText(textRenderer, arrows, bx + bw - 5 - textRenderer.getWidth(arrows), by + 3, pal.muted, false);
+				ctx.drawText(textRenderer, fitText(m.getDescription(), c.w - 20), c.x + 10, c.y + 21, withAlpha(pal.white, 130), false);
+				int bx = c.x + 10, bw = c.w - 20, by = c.y + 33, bh = 16;
+				roundRect(ctx, bx, by, bw, bh, 7, hover ? withAlpha(pal.white, 48) : withAlpha(pal.white, 26));
+				roundRect(ctx, bx + 1, by + 1, bw - 2, bh - 2, 6, withAlpha(pal.panel3, 220));
+				ctx.drawText(textRenderer, m.getMode(), bx + 7, by + 4, pal.white, false);
+				String arrow = "v";
+				ctx.drawText(textRenderer, arrow, bx + bw - 7 - textRenderer.getWidth(arrow), by + 4, withAlpha(pal.white, 140), false);
 			}
 		}
 	}
 
 	private void drawToggleSwitch(DrawContext ctx, Card c, boolean on) {
-		int sw = 22, sh = 11;
-		int sx = c.x + c.w - 8 - sw;
-		int sy = c.y + 6;
-		ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, on ? pal.accent : pal.black);
-		ctx.fill(sx, sy, sx + sw, sy + sh, on ? pal.primaryLo : pal.off);
-		int kx = on ? sx + sw - 3 - 7 : sx + 3;
-		int ky = sy + 2;
-		ctx.fill(kx - 1, ky - 1, kx + 8, ky + 8, pal.black);
-		ctx.fill(kx, ky, kx + 7, ky + 7, on ? pal.white : pal.muted);
-		ctx.fill(kx, ky, kx + 7, ky + 1, on ? pal.accent : pal.knobHi);
+		drawSwitch(ctx, c.x + c.w - 34, c.y + 8, 24, 13, on);
+	}
+
+	/** Rounded pill switch: purple track when on, soft grey track when off, white knob. */
+	private void drawSwitch(DrawContext ctx, int x, int y, int w, int h, boolean on) {
+		roundRect(ctx, x, y, w, h, h / 2, on ? pal.primary : withAlpha(pal.white, 46));
+		int kd = h - 4;
+		int kx = on ? x + w - kd - 2 : x + 2;
+		roundRect(ctx, kx, y + 2, kd, kd, kd / 2, pal.white);
+	}
+
+	/** Thin rounded slider track with a filled part and a white round knob. */
+	private void drawSliderTrack(DrawContext ctx, int tx, int ty, int tw, double ratio) {
+		ratio = Math.max(0.0, Math.min(1.0, ratio));
+		roundRect(ctx, tx, ty, tw, 4, 2, withAlpha(pal.white, 46));
+		int fillW = (int) Math.round(tw * ratio);
+		if (fillW > 2) {
+			roundRect(ctx, tx, ty, fillW, 4, 2, pal.primary);
+			roundRect(ctx, tx, ty, Math.max(2, fillW / 2), 4, 2, pal.accent);
+		}
+		int kx = tx + (int) Math.round((tw - 8) * ratio);
+		roundRect(ctx, kx, ty - 4, 8, 12, 5, withAlpha(pal.black, 90));
+		roundRect(ctx, kx + 1, ty - 3, 6, 10, 4, pal.white);
 	}
 
 	private String fitText(String text, int width) {
@@ -782,72 +782,61 @@ public class ClickGuiScreen extends Screen {
 		switch (o.getType()) {
 			case TOGGLE -> {
 				boolean on = o.isEnabled();
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 5, on ? pal.text : pal.muted, false);
-				int bx = x + w - 12, by = y + 4;
-				ctx.fill(bx - 1, by - 1, bx + 10, by + 10, on ? pal.accent : (hover ? pal.hover : pal.line));
-				ctx.fill(bx, by, bx + 9, by + 9, on ? pal.primary : pal.off);
-				if (on) ctx.fill(bx + 2, by + 2, bx + 7, by + 7, pal.accent);
+				ctx.drawText(textRenderer, fitText(o.getName(), w - 40), x + 4, y + 4, on ? pal.white : withAlpha(pal.white, 190), false);
+				drawSwitch(ctx, x + w - 30, y + 3, 24, 12, on);
 			}
 			case MODE -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 6, pal.muted, false);
-				String arrows = "< >";
-				int aw = textRenderer.getWidth(arrows);
-				ctx.drawText(textRenderer, arrows, x + w - 2 - aw, y + 6, pal.muted, false);
 				String value = o.getMode();
-				ctx.drawText(textRenderer, value, x + w - 2 - aw - 4 - textRenderer.getWidth(value), y + 6,
-						hover ? pal.accent : pal.text, true);
+				int bw = Math.min(w - 8, textRenderer.getWidth(value) + 26);
+				int bx = x + w - bw;
+				ctx.drawText(textRenderer, fitText(o.getName(), Math.max(10, bw - 8)), x + 4, y + 5, withAlpha(pal.white, 160), false);
+				roundRect(ctx, bx, y + 1, bw, 17, 6, hover ? withAlpha(pal.white, 48) : withAlpha(pal.white, 24));
+				roundRect(ctx, bx + 1, y + 2, bw - 2, 15, 5, withAlpha(pal.panel3, 222));
+				ctx.drawText(textRenderer, fitText(value, bw - 20), bx + 7, y + 5, pal.white, false);
+				String arrow = "v";
+				ctx.drawText(textRenderer, arrow, bx + bw - 6 - textRenderer.getWidth(arrow), y + 5, withAlpha(pal.white, 130), false);
 			}
 			case SLIDER -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 4, pal.muted, false);
 				String val = o.formatValue();
-				ctx.drawText(textRenderer, val, x + w - 2 - textRenderer.getWidth(val), y + 4, pal.accent, true);
-				int tx = x + 2, tw = w - 4, ty = y + 17, th = 5;
-				ctx.fill(tx - 1, ty - 1, tx + tw + 1, ty + th + 1, pal.black);
-				ctx.fill(tx, ty, tx + tw, ty + th, pal.line2);
-				double ratio = (o.getValue() - o.getMin()) / (o.getMax() - o.getMin());
-				int fillW = (int) Math.round(tw * ratio);
-				if (fillW > 0) ctx.fill(tx, ty, tx + fillW, ty + th, pal.primaryLo);
-				int kx = tx + (int) Math.round((tw - 3) * ratio);
-				ctx.fill(kx - 1, ty - 3, kx + 4, ty + th + 3, pal.black);
-				ctx.fill(kx, ty - 2, kx + 3, ty + th + 2, hover ? pal.accent : pal.primary);
+				ctx.drawText(textRenderer, fitText(o.getName(), w - 68), x + 4, y + 2, withAlpha(pal.white, 160), false);
+				ctx.drawText(textRenderer, val, x + w - 4 - textRenderer.getWidth(val), y + 2, pal.white, false);
+				drawSliderTrack(ctx, x + 4, y + 15, w - 8, (o.getValue() - o.getMin()) / (o.getMax() - o.getMin()));
 			}
 			case TEXT -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, pal.muted, false);
-				int bx = x + 2, by = y + 14, bw = w - 4, bh = 16;
-				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? pal.accent : (hover ? pal.hover : pal.line));
-				ctx.fill(bx, by, bx + bw, by + bh, pal.chipBg);
+				ctx.drawText(textRenderer, o.getName(), x + 4, y + 2, withAlpha(pal.white, 160), false);
+				int bx = x + 4, by = y + 13, bw = w - 8, bh = 17;
+				roundRect(ctx, bx, by, bw, bh, 6, editing ? withAlpha(pal.primary, 180) : withAlpha(pal.white, hover ? 44 : 24));
+				roundRect(ctx, bx + 1, by + 1, bw - 2, bh - 2, 5, withAlpha(pal.panel3, 222));
 				String shown = o.getText();
 				boolean empty = shown.isEmpty();
-				if (empty && !editing) shown = "CLICK TO EDIT";
+				if (empty && !editing) shown = "Click to edit";
 				if (editing) shown = shown + "_";
-				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
-						(empty && !editing) ? pal.primaryDim : pal.text, false);
+				ctx.drawText(textRenderer, fitText(shown, bw - 8), bx + 4, by + 4,
+						(empty && !editing) ? withAlpha(pal.white, 100) : pal.white, false);
 			}
 			case NUMBER -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 3, pal.muted, false);
-				int bx = x + 2, by = y + 14, bw = w - 4, bh = 16;
-				ctx.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, editing ? pal.accent : (hover ? pal.hover : pal.line));
-				ctx.fill(bx, by, bx + bw, by + bh, pal.chipBg);
+				ctx.drawText(textRenderer, o.getName(), x + 4, y + 2, withAlpha(pal.white, 160), false);
+				int bx = x + 4, by = y + 13, bw = w - 8, bh = 17;
+				roundRect(ctx, bx, by, bw, bh, 6, editing ? withAlpha(pal.primary, 180) : withAlpha(pal.white, hover ? 44 : 24));
+				roundRect(ctx, bx + 1, by + 1, bw - 2, bh - 2, 5, withAlpha(pal.panel3, 222));
 				String shown = o.getText();
 				boolean empty = shown.isEmpty();
-				if (empty && !editing) shown = "TYPE " + (long) o.getMin() + "-" + (long) o.getMax();
+				if (empty && !editing) shown = "Type " + (long) o.getMin() + "-" + (long) o.getMax();
 				if (editing) shown = shown + "_";
-				ctx.drawText(textRenderer, fitText(shown, bw - 6), bx + 3, by + 4,
-						(empty && !editing) ? pal.primaryDim : pal.text, false);
+				ctx.drawText(textRenderer, fitText(shown, bw - 8), bx + 4, by + 4,
+						(empty && !editing) ? withAlpha(pal.white, 100) : pal.white, false);
 			}
 			case MULTI -> {
-				ctx.drawText(textRenderer, o.getName(), x + 2, y + 2, pal.muted, false);
+				ctx.drawText(textRenderer, o.getName(), x + 4, y + 2, withAlpha(pal.white, 160), false);
 				String[] choices = o.getChoices();
 				if (choices == null) break;
 				for (int i = 0; i < choices.length; i++) {
 					int ry = y + 14 + i * 18;
 					boolean on = o.isChoiceSelected(choices[i]);
 					boolean rowHover = hover && mouseY >= ry && mouseY < ry + 18;
-					ctx.drawText(textRenderer, choices[i], x + 6, ry + 5, on ? pal.text : pal.muted, false);
-					int bx = x + w - 12, by = ry + 4;
-					ctx.fill(bx - 1, by - 1, bx + 10, by + 10, on ? pal.accent : (rowHover ? pal.hover : pal.line));
-					ctx.fill(bx, by, bx + 9, by + 9, on ? pal.primary : pal.off);
-					if (on) ctx.fill(bx + 2, by + 2, bx + 7, by + 7, pal.accent);
+					if (rowHover) roundRect(ctx, x + 1, ry, w - 2, 16, 5, withAlpha(pal.white, 18));
+					ctx.drawText(textRenderer, choices[i], x + 6, ry + 4, on ? pal.white : withAlpha(pal.white, 150), false);
+					drawSwitch(ctx, x + w - 30, ry + 2, 24, 12, on);
 				}
 			}
 		}
@@ -857,16 +846,15 @@ public class ClickGuiScreen extends Screen {
 		Module m = r.module;
 		boolean listening = keybindListening == m;
 		int key = ConfigManager.getModuleKey(m.getId());
-		ctx.drawText(textRenderer, "KEYBIND", r.x + 2, r.y + 4, pal.muted, false);
+		ctx.drawText(textRenderer, "KEYBIND", r.x + 4, r.y + 4, withAlpha(pal.white, 150), false);
 		int bw = Math.min(120, Math.max(70, r.w / 2));
 		Rect box = new Rect(r.x + r.w - bw, r.y, bw, 16);
 		boolean hover = inList(mouseX, mouseY) && box.contains(mouseX, mouseY);
-		ctx.fill(box.x - 1, box.y - 1, box.right() + 1, box.bottom() + 1,
-				listening ? pal.accent : (hover ? pal.hover : pal.line));
-		ctx.fill(box.x, box.y, box.right(), box.bottom(), listening ? pal.listenBg : pal.chipBg);
+		roundRect(ctx, box.x, box.y, box.w, box.h, 6, listening ? withAlpha(pal.primary, 200) : withAlpha(pal.white, hover ? 46 : 24));
+		roundRect(ctx, box.x + 1, box.y + 1, box.w - 2, box.h - 2, 5, withAlpha(pal.panel3, 222));
 		String shown = listening ? "PRESS A KEY..." : (key < 0 ? "NONE" : keyName(key));
-		ctx.drawText(textRenderer, fitText(shown, bw - 6), box.x + 3, box.y + 4,
-				listening ? pal.accent : (key < 0 ? pal.primaryDim : pal.text), false);
+		ctx.drawText(textRenderer, fitText(shown, bw - 8), box.x + 4, box.y + 4,
+				listening ? pal.white : (key < 0 ? withAlpha(pal.white, 100) : pal.white), false);
 	}
 
 	private void startEditing(Option o) {
@@ -1388,19 +1376,18 @@ public class ClickGuiScreen extends Screen {
 	private void drawSettingsTabs(DrawContext ctx, int mouseX, int mouseY) {
 		settingsTabHits.clear();
 		int x = contentX + 12;
-		int y = bodyTop + 28;
+		int y = bodyTop + 30;
 		for (String[] t : SETTINGS_TABS) {
-			int w = textRenderer.getWidth(t[1]) + 14;
-			Rect r = new Rect(x, y, w, 16);
+			int w = textRenderer.getWidth(t[1]) + 18;
+			Rect r = new Rect(x, y, w, 17);
 			boolean active = settingsPage.equals(t[0]);
 			boolean hover = r.contains(mouseX, mouseY);
-			ctx.fill(r.x, r.y, r.right(), r.bottom(), active ? pal.primary : (hover ? pal.hover : pal.line));
-			ctx.fill(r.x + 1, r.y + 1, r.right() - 1, r.bottom() - 1, active ? pal.primaryDim : pal.panel2);
-			ctx.drawText(textRenderer, t[1], r.x + 7, r.y + 4, active ? pal.white : pal.muted, false);
+			roundRect(ctx, r.x, r.y, r.w, r.h, 8, active ? pal.primary : withAlpha(pal.white, hover ? 44 : 24));
+			roundRect(ctx, r.x + 1, r.y + 1, r.w - 2, r.h - 2, 7, active ? withAlpha(pal.primary, 235) : withAlpha(pal.panel2, 210));
+			ctx.drawText(textRenderer, t[1], r.x + 9, r.y + 5, active ? pal.white : withAlpha(pal.white, 190), false);
 			settingsTabHits.add(new ThemeHit("settings", t[0], r));
-			x += w + 5;
+			x += w + 6;
 		}
-		ctx.fill(contentX + 10, y + 19, contentRight - 10, y + 20, pal.line);
 	}
 
 	private void drawThemePage(DrawContext ctx, int mouseX, int mouseY) {
@@ -1574,37 +1561,110 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private void drawFooter(DrawContext ctx, int left, int right) {
-		ctx.fill(left, footerY, right, footerY + 2, pal.line);
-		ctx.fill(left, footerY + 2, right, winY + winH - 3, pal.panel2);
-
+		roundRect(ctx, left, footerY, right - left, 1, 0, withAlpha(pal.white, 16));
 		boolean on = (System.currentTimeMillis() / 600) % 2 == 0;
-		ctx.fill(left + 9, footerY + 8, left + 13, footerY + 12, on ? pal.primary : pal.primaryDim);
-		ctx.drawText(textRenderer, "READY", left + 18, footerY + 6, pal.muted, false);
+		roundRect(ctx, left + 2, footerY + 7, 5, 5, 3, on ? pal.primary : withAlpha(pal.primary, 100));
+		ctx.drawText(textRenderer, "READY", left + 11, footerY + 5, withAlpha(pal.white, 130), false);
 
 		if (keybindListening != null) {
 			String hint = "KEYBIND // PRESS A KEY  ESC = CANCEL  BACKSPACE = CLEAR";
-			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
+			ctx.drawText(textRenderer, hint, right - 2 - textRenderer.getWidth(hint), footerY + 5, pal.accent, false);
 			return;
 		}
 		if (editingThemeKey != null || hudEditKey != null) {
 			String hint = editingThemeKey != null ? "HEX // ENTER = APPLY  ESC = CANCEL" : "HUD COLOR HEX // ENTER = APPLY  EMPTY = AUTO";
-			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
+			ctx.drawText(textRenderer, hint, right - 2 - textRenderer.getWidth(hint), footerY + 5, pal.accent, false);
 			return;
 		}
 		if (editingOption != null) {
 			String hint = "TEXT // ENTER = DONE  ESC = CANCEL";
-			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
+			ctx.drawText(textRenderer, hint, right - 2 - textRenderer.getWidth(hint), footerY + 5, pal.accent, false);
 			return;
 		}
 
 		if (searchFocused) {
 			String hint = "SEARCH // TYPE TO FILTER  ESC = CLEAR";
-			ctx.drawText(textRenderer, hint, right - 10 - textRenderer.getWidth(hint), footerY + 6, pal.accent, false);
+			ctx.drawText(textRenderer, hint, right - 2 - textRenderer.getWidth(hint), footerY + 5, pal.accent, false);
 			return;
 		}
 
 		String keybind = "KEYBIND: " + keyName(ConfigManager.get().menuKey);
-		ctx.drawText(textRenderer, keybind, right - 10 - textRenderer.getWidth(keybind), footerY + 6, pal.muted, false);
+		ctx.drawText(textRenderer, keybind, right - 2 - textRenderer.getWidth(keybind), footerY + 5, withAlpha(pal.white, 140), false);
+	}
+
+	/* ---------- rounded glass helpers ---------- */
+
+	private static int withAlpha(int color, int alpha) {
+		return (color & 0xFFFFFF) | ((alpha & 0xFF) << 24);
+	}
+
+	/** Filled rounded rectangle, drawn as one horizontal fill per pixel row. */
+	private static void roundRect(DrawContext ctx, int x, int y, int w, int h, int radius, int color) {
+		if (w <= 0 || h <= 0) return;
+		int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+		if (r == 0) {
+			ctx.fill(x, y, x + w, y + h, color);
+			return;
+		}
+		for (int i = 0; i < h; i++) {
+			int inset = 0;
+			if (i < r) {
+				double d = r - 0.5 - i;
+				inset = (int) Math.round(r - Math.sqrt(Math.max(0.0, (double) r * r - d * d)));
+			} else if (i >= h - r) {
+				double d = r - 0.5 - (h - 1 - i);
+				inset = (int) Math.round(r - Math.sqrt(Math.max(0.0, (double) r * r - d * d)));
+			}
+			ctx.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+		}
+	}
+
+	/** Draws text at a larger scale, for page titles and headings. */
+	private void drawScaledText(DrawContext ctx, String text, int x, int y, int color, float scale, boolean bold) {
+		var matrices = ctx.getMatrices();
+		matrices.pushMatrix();
+		matrices.translate((float) x, (float) y);
+		matrices.scale(scale, scale);
+		if (bold) drawBold(ctx, text, 0, 0, color, false);
+		else ctx.drawText(textRenderer, text, 0, 0, color, false);
+		matrices.popMatrix();
+	}
+
+	/** Small 7x7 pixel icon for a sidebar tab. */
+	private void drawTabIcon(DrawContext ctx, Tab tab, int x, int y, int color) {
+		String[] icon = tabIcon(tab);
+		for (int row = 0; row < icon.length; row++) {
+			String line = icon[row];
+			for (int col = 0; col < line.length(); col++) {
+				if (line.charAt(col) == '#') ctx.fill(x + col, y + row, x + col + 1, y + row + 1, color);
+			}
+		}
+	}
+
+	private static String[] tabIcon(Tab tab) {
+		if (tab.settings) return new String[] { ".#.#.#.", "#######", ".#...#.", "#..#..#", ".#...#.", "#######", ".#.#.#." };
+		if (!tab.view.equals("category")) {
+			return switch (tab.view) {
+				case "all" -> new String[] { "###.###", "###.###", "###.###", ".......", "###.###", "###.###", "###.###" };
+				case "enabled" -> new String[] { ".......", "......#", ".....##", "#...##.", "##.##..", ".###...", "..#...." };
+				case "favorites" -> new String[] { "...#...", "..#.#..", "#######", ".#####.", "..###..", ".##.##.", "#.....#" };
+				default -> new String[] { ".......", ".......", "...#...", "..###..", ".#####.", ".......", "......." };
+			};
+		}
+		if (tab.category == null) return new String[] { ".......", "..###..", ".#####.", ".#####.", ".#####.", "..###..", "......." };
+		return switch (tab.category) {
+			case COMBAT -> new String[] { "......#", ".....##", "....##.", "...##..", "#.##...", ".##....", "##....." };
+			case MOVEMENT -> new String[] { "...#...", "..###..", ".#####.", "###.###", "...#...", "...#...", "...#..." };
+			case RENDER -> new String[] { ".......", "..###..", ".#...#.", "#..#..#", ".#...#.", "..###..", "......." };
+			case UTILITY -> new String[] { "...#...", "...#...", ".#####.", "#######", ".#####.", "...#...", "...#..." };
+			case WORLD -> new String[] { ".#####.", "#..#..#", "#.###.#", "#..#..#", "#.###.#", "#..#..#", ".#####." };
+			case INVENTORY -> new String[] { "#######", "#.....#", "#.###.#", "#.....#", "#######", "#.....#", "#######" };
+			case NETWORK -> new String[] { "......#", "......#", "...#..#", "...#..#", "#..#..#", "#..#..#", "#######" };
+			case MINIGAMES -> new String[] { ".......", ".#####.", "#..#..#", "#.###.#", "#..#..#", ".#####.", "......." };
+			case MACRO -> new String[] { "##.....", "####...", "######.", "#######", "######.", "####...", "##....." };
+			case OTHER -> new String[] { ".......", ".##.##.", ".##.##.", ".......", ".##.##.", ".##.##.", "......." };
+			case DONUTSMP -> new String[] { ".#####.", "##...##", "#.....#", "#.....#", "#.....#", "##...##", ".#####." };
+		};
 	}
 
 	private void drawBold(DrawContext ctx, String text, int x, int y, int color, boolean shadow) {

@@ -10,7 +10,7 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 - **Search bar** under the header: type to filter modules in the open section.
 - Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**. Utility: **Scaffold** (modes Legit, GodBridge, TellyBridge), **AutoMace**, **SpearLunge**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
-- Hard pixel edges and Minecraft's pixel font. No blur, no smooth effects.
+- Rounded glass window and panels, a profile card at the top of the sidebar, pixel icons for every section, a big page title with the search box on the right, rounded module cards, pill switches, soft sliders and rounded dropdowns. Text uses Minecraft's pixel font.
 - Config is saved to `config/nyx.json` (keybind and module values).
 
 ## Modules
@@ -243,7 +243,7 @@ Open **Settings** in the sidebar, then the **THEME** tab. Every change applies l
 - Opacity slider (0-100%) and Blur slider (0-10). Blur is used by the Glass theme and the Custom glass switch.
 - **RESET TO DEFAULT** goes back to the original look.
 - Glass paints translucent panels over the game's menu blur. If Minecraft's *Menu Background Blurriness* video setting is 0, you get translucency without blur.
-- Default preset is pixel-identical to the old GUI.
+- The Default preset keeps the NYX purple and dark colors on top of the rounded glass layout.
 
 ## HUD
 
