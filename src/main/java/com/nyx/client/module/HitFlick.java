@@ -2,9 +2,10 @@ package com.nyx.client.module;
 
 import java.util.Random;
 
+import com.nyx.client.mixin.ClientPlayerEntityAccessor;
+
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
@@ -20,11 +21,13 @@ import net.minecraft.util.math.MathHelper;
  * change the knockback angle. Works for manual clicks and for generated clicks
  * (AutoClicker, Triggerbot) because all of them go through MinecraftClient.doAttack.
  *
- * beforeAttack runs at the HEAD of doAttack: it rolls the chance and turns the
- * view by the Angle. afterAttack runs at the RETURN of doAttack: on a hit the
- * view stays flicked for one tick, then onFrame puts it back. On a failed attack
- * the view is put back at once. Blink holds outgoing packets during the flick and
- * flushes them when the attack is sent.
+ * beforeAttack runs at the HEAD of doAttack: it rolls the chance, turns the real
+ * camera by the Angle and lets the game send that turn as a normal movement packet.
+ * afterAttack runs at the RETURN of doAttack: on a hit the camera stays flicked for
+ * a short hold, then onFrame puts it back and the game sends the way back as a
+ * normal movement packet. On a failed attack the view is put back at once. No raw
+ * movement packet is built here, so the server never gets invalid movement data.
+ * Blink holds outgoing packets during the flick and flushes them at once.
  */
 public final class HitFlick {
 	private static final Random RANDOM = new Random();
@@ -100,20 +103,20 @@ public final class HitFlick {
 		savedYaw = p.getYaw();
 		savedPitch = p.getPitch();
 		float newYaw = savedYaw + (float) angle;
+		// Turn the camera for the flick. lastYaw and lastPitch are left alone, so the
+		// game sees a real view change and sends it as a normal rotation packet.
 		p.setYaw(newYaw);
-		p.lastYaw = newYaw;
 		p.setPitch(savedPitch);
-		p.lastPitch = savedPitch;
 
 		flickActive = true;
 		lastAttemptMillis = nowMs;
 		flickUntilNanos = System.nanoTime() + Math.max(MIN_HOLD_NANOS, delay * 1_000_000L);
-		// Tell the server the flicked view BEFORE the attack goes out, so the
-		// knockback is pushed along the flicked angle. Without this packet the
-		// server still thinks we look at the target.
+		// Ask the vanilla movement sender to send the flicked view BEFORE the attack
+		// goes out, so the knockback is pushed along the flicked angle. The game builds
+		// the packet itself (rotation only, real position and ground state), so the
+		// server never gets an invalid movement packet.
 		try {
-			p.networkHandler.sendPacket(new PlayerMoveC2SPacket.Full(p.getEntityPos(), newYaw, savedPitch,
-					p.isOnGround(), p.horizontalCollision));
+			((ClientPlayerEntityAccessor) p).nyx$sendMovementPackets();
 		} catch (Exception ignored) {
 			// Connection not ready: the next move packet carries the angle.
 		}
@@ -173,10 +176,10 @@ public final class HitFlick {
 			Blink.cancel();
 		}
 		if (p == null) return;
+		// Put the camera back. lastYaw and lastPitch stay as the game left them after
+		// the flick packet, so the next tick sends the way back as a normal rotation packet.
 		p.setYaw(savedYaw);
 		p.setPitch(savedPitch);
-		p.lastYaw = savedYaw;
-		p.lastPitch = savedPitch;
 	}
 
 	private static double normalize(double angle) {

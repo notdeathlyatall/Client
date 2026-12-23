@@ -153,7 +153,7 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 
 ### Combat — HitFlick
 
-Flicks your view off the target and back during an attack to alter the knockback angle. Works for manual clicks and for clicks from AutoClicker or Triggerbot, because all clicks go through the vanilla attack. The flick turns your camera by the Angle and sends that look to the server BEFORE the attack packet, so the server uses the flicked look for the knockback. On a hit the view stays flicked for the Flick Delay time (at least 50 ms), then returns to the old view. On a failed attack the view returns at once. The return runs in the frame loop and in the client tick loop, so the camera always comes back.
+Flicks your view off the target and back during an attack to alter the knockback angle. Works for manual clicks and for clicks from AutoClicker or Triggerbot, because all clicks go through the vanilla attack. The flick turns your real camera by the Angle. The game then sends that look to the server as a normal movement packet BEFORE the attack packet, so the server uses the flicked look for the knockback and never gets an invalid movement packet. On a hit the camera stays flicked for the Flick Delay time (at least 50 ms), then returns to the old view. On a failed attack the view returns at once. The return runs in the frame loop and in the client tick loop, so the camera always comes back, and the way back is also sent as a normal movement packet.
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
@@ -191,14 +191,15 @@ Selects and swaps to an appropriate mace when attacking. While you fall for a ma
 | Aim Speed | slider 1–100 % | 35 % | How fast the view closes the angle each rendered frame. Low = smooth, high = strong lock. The rate doubles while a smash is ready. Shown when Aim is on. |
 | Aim Range | slider 1–6 m | 4.5 m | Max horizontal distance at which AutoMace looks for a target and swaps to a mace. |
 | Attack | toggle | on | Attacks a valid mace target automatically while you fall. |
+| Catch | toggle | off | Only hits when the hit can land: your crosshair must be on the target right now, like Triggerbot. With Aim on, the hit waits until the view has turned onto the target. |
 | Max Clicks | slider 1–10 | 3 | Most attacks in one fall. Each click waits for the full attack cooldown, so it never spams. |
 | Extra Delay | slider -10–10 t | 0 t | Extra delay after the attack cooldown. Negative values attack early. The mace smash does not skip the cooldown. |
 | Auto Unequip Elytra | toggle | off | Swaps your Elytra for a chestplate only while you dive at a target that is close and visible, so the fall counts as a mace smash. Swaps are spaced at least 15 ticks apart. |
 | Re-equip Elytra | toggle | on | Puts the Elytra back on after you land. Shown when Auto Unequip Elytra is on. |
 | Smash Only | toggle | off | Only swaps to a mace when the fall will count as a smash attack. |
 | Minimum Fall Distance | slider 0–10 m | 1.5 m | Minimum distance you must fall before AutoMace activates. |
-| Mace Selection | MANUAL / AUTO | MANUAL | MANUAL: uses a Density or Breach mace from Mace Type. AUTO: picks the best mace for your fall distance and the target's armor; only Breach maces when you are not falling. |
-| Mace Type | DENSITY / BREACH | DENSITY | Mace to use when Mace Selection is MANUAL. A Density mace is never selected while you are not falling. |
+| Mace Selection | MANUAL / AUTO | MANUAL | MANUAL: uses a Density, Breach or normal mace from Mace Type. AUTO: picks the best mace for your fall distance and the target's armor; only Breach maces when you are not falling. |
+| Mace Type | DENSITY / BREACH / NORMAL | DENSITY | Mace to use when Mace Selection is MANUAL. DENSITY wants a Density mace and is never selected while you are not falling. BREACH wants a Breach mace. NORMAL wants a plain mace with no Breach and no Density, and works while falling or not falling. |
 | Counter Shields | toggle | off | Counters players who block with a shield. |
 | Stun Slam | toggle | on | First hits with an axe to stun the shield, then hits with the mace after Stun Slam Delay. Needs the crosshair on the target and an axe in your hotbar. The click timer is cleared before each hit, so both hits go out on time. |
 | Stun Slam Chance | slider 0–100 % | 50 % | Chance that the stun slam starts on a shielded target. |

@@ -131,7 +131,11 @@ These are the open requests from the project owner. Do them in this order.
 - `Option.multi(id, name, description, defaultChoices, choices...)` is a multi-select option. Selected choices are saved as a comma list in config text (`texts` map) like TEXT and NUMBER.
 - Scaffold has one mode: legit (same behavior as LiquidBounce Eagle). It sneaks near block edges in all directions. It never places blocks and does not track block placement. Settings: Edge Distance Min/Max (random value after each sneak), Conditional, Conditions multi-select (Left, Right, Forwards, Backwards, HoldingBlocks, OnGround, Sneak), Pitch Min/Max, Block Count HUD (`hud.blockcount.*`). Sneak is forced through `KeyBindingMixin` (`Scaffold.isSneakForced`).
 
-## Status of things not yet checked in game
+## Status
+
+- HitFlick now turns the real camera yaw and calls the vanilla `ClientPlayerEntity.sendMovementPackets()` (via `ClientPlayerEntityAccessor`) before the attack, instead of building a raw `PlayerMoveC2SPacket.Full` with `p.lastYaw` set by hand. This avoids invalid movement packet kicks and lets the vanilla code send rotation-only packets. Never set `p.lastYaw` or `p.lastPitch` to the flick angle yourself; leave them to vanilla so the restore turn is sent too.
+- HUD map texture uses `ctx.drawTexture(RenderPipelines.GUI_TEXTURED, MAP_ID, x, y, u, v, w, h, mapTexW, mapTexH)`; do not use `drawGuiTexture` for the dynamic map texture (it shows the purple-black missing sprite).
+- AutoMace adds `catch` toggle (crosshair must be on the target before a hit, like Triggerbot) and `mace_type` value `NORMAL` (a mace with no Density and no Breach). of things not yet checked in game
 
 - Theme presets, glass blur and opacity.
 - HUD rendering, HUD editor dragging and snapping.

@@ -237,6 +237,7 @@ public final class AutoMace {
 				notifyFail(m, "STUN SLAM FAILED", "TARGET OUT OF RANGE");
 				return;
 			}
+			if (!catchAllows(client, m, living)) return;
 			if (tick == lastAttackTick) return;
 			int followSlot = chooseMaceSlot(p, m, living, falling);
 			if (followSlot < 0) {
@@ -349,6 +350,7 @@ public final class AutoMace {
 				long interval = 1_000_000_000L / cps;
 				if (tick == lastAttackTick || nowNs - lastShieldDrainNanos < interval) return;
 				if (!attackReady(p, m, tick)) return;
+				if (!catchAllows(client, m, attackTarget)) return;
 				if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"), smashReady, client);
 				((MinecraftClientAccessor) client).nyx$setAttackCooldown(0);
 				clickAttack(client);
@@ -371,6 +373,7 @@ public final class AutoMace {
 		if (!bool(m, "attack")) return;
 		if (!attackReady(p, m, tick)) return;
 		if (tick == lastAttackTick) return;
+		if (!catchAllows(client, m, attackTarget)) return;
 		if (bool(m, "aim")) aimAt(p, m, attackTarget, bool(m, "silent_aim"), smashReady, client);
 		clickAttack(client);
 		lastAttackTick = tick;
@@ -420,6 +423,15 @@ public final class AutoMace {
 		lastShieldDrainNanos = 0L;
 		lastWorld = null;
 		lastPlayer = null;
+	}
+
+	/**
+	 * Catch: like TriggerBot, only click while the crosshair is on this target right
+	 * now. With Aim on, the hit waits until the view has turned onto the target.
+	 */
+	private static boolean catchAllows(MinecraftClient client, Module m, LivingEntity target) {
+		if (!bool(m, "catch")) return true;
+		return client.crosshairTarget instanceof EntityHitResult hit && hit.getEntity() == target;
 	}
 
 	/* ---------- attack timing ---------- */
@@ -566,6 +578,7 @@ public final class AutoMace {
 	/**
 	 * Hotbar slot of the best mace for this moment, or -1 when no mace fits.
 	 * MANUAL + DENSITY picks nothing while not falling. MANUAL + BREACH always works.
+	 * MANUAL + NORMAL wants a mace with no Density and no Breach, in any state.
 	 * AUTO uses the real fall distance and only picks Breach maces when not falling.
 	 */
 	private static int chooseMaceSlot(ClientPlayerEntity p, Module m, LivingEntity target, boolean falling) {
@@ -587,11 +600,18 @@ public final class AutoMace {
 						bestScore = score;
 						bestSlot = i;
 					}
-				} else {
+				} else if ("BREACH".equals(wanted)) {
 					if (breach <= 0) continue;
 					double score = (falling ? 0.0 : 5.0) + breach;
 					if (score > bestScore) {
 						bestScore = score;
+						bestSlot = i;
+					}
+				} else {
+					// NORMAL: a plain mace with no Density and no Breach.
+					if (density > 0 || breach > 0) continue;
+					if (bestSlot < 0) {
+						bestScore = 1.0;
 						bestSlot = i;
 					}
 				}

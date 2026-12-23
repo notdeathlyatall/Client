@@ -689,7 +689,10 @@ public final class HudManager {
 				}
 			}
 			ctx.enableScissor(x, y, x + size, y + size);
-			ctx.drawGuiTexture(RenderPipelines.GUI_TEXTURED, MAP_ID, ox, oy, drawSize, drawSize);
+			// A dynamic texture is not in the GUI sprite atlas, so draw it as a plain
+			// texture with the full image size. drawGuiTexture would show the missing
+			// purple-black texture for an id that is not a sprite.
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, MAP_ID, ox, oy, 0.0f, 0.0f, drawSize, drawSize, mapTexW, mapTexH);
 			ctx.disableScissor();
 			drawPlayerMarker(ctx, mc, x, y, size, ox, oy, drawSize);
 			drawRegionLabel(ctx, mc, x, y, size);

@@ -5,6 +5,7 @@
 	"client": [
 		"MinecraftClientMixin",
 		"MinecraftClientAccessor",
+		"ClientPlayerEntityAccessor",
 		"MouseAccessor",
 		"KeyBindingAccessor",
 		"KeyBindingMixin",
