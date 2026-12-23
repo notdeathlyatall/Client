@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.nyx.client.config.ConfigManager;
+import com.nyx.client.config.Keybind;
 import com.nyx.client.config.NyxConfig;
 import com.nyx.client.gui.ClickGuiScreen;
 import com.nyx.client.gui.UiSound;
@@ -57,7 +58,7 @@ public class NyxClient implements ClientModInitializer {
 		HitFlick.onTick(client);
 		handleModuleKeys(client);
 
-		boolean down = InputUtil.isKeyPressed(client.getWindow(), ConfigManager.get().menuKey);
+		boolean down = Keybind.isDown(client.getWindow(), ConfigManager.get().menuKey);
 
 		if (suppressKey) {
 			if (!down) suppressKey = false;
@@ -87,7 +88,7 @@ public class NyxClient implements ClientModInitializer {
 		for (Module m : Modules.all()) {
 			if (m.getType() != ModuleType.TOGGLE) continue;
 			int key = ConfigManager.getModuleKey(m.getId());
-			boolean down = key >= 0 && InputUtil.isKeyPressed(client.getWindow(), key);
+			boolean down = key >= 0 && Keybind.isDown(client.getWindow(), key);
 			boolean was = Boolean.TRUE.equals(MODULE_KEY_HELD.get(m.getId()));
 			MODULE_KEY_HELD.put(m.getId(), down);
 			if (down && !was && canToggle) {

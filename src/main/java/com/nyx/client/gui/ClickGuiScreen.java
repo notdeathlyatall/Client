@@ -8,6 +8,7 @@ import org.lwjgl.glfw.GLFW;
 
 import com.nyx.client.NyxClient;
 import com.nyx.client.config.ConfigManager;
+import com.nyx.client.config.Keybind;
 import com.nyx.client.config.NyxConfig;
 import com.nyx.client.friends.FriendsManager;
 import com.nyx.client.module.Category;
@@ -207,12 +208,7 @@ public class ClickGuiScreen extends Screen {
 	/* ---------- labels ---------- */
 
 	private static String keyName(int keyCode) {
-		try {
-			String name = InputUtil.Type.KEYSYM.createFromCode(keyCode).getLocalizedText().getString();
-			return name.toUpperCase(Locale.ROOT);
-		} catch (Exception e) {
-			return "KEY " + keyCode;
-		}
+		return Keybind.name(keyCode);
 	}
 
 	/* ---------- layout ---------- */
@@ -852,7 +848,7 @@ public class ClickGuiScreen extends Screen {
 		boolean hover = inList(mouseX, mouseY) && box.contains(mouseX, mouseY);
 		roundRect(ctx, box.x, box.y, box.w, box.h, 6, listening ? withAlpha(pal.primary, 200) : withAlpha(pal.white, hover ? 46 : 24));
 		roundRect(ctx, box.x + 1, box.y + 1, box.w - 2, box.h - 2, 5, withAlpha(pal.panel3, 222));
-		String shown = listening ? "PRESS A KEY..." : (key < 0 ? "NONE" : keyName(key));
+		String shown = listening ? "PRESS KEY OR MOUSE" : (key < 0 ? "NONE" : keyName(key));
 		ctx.drawText(textRenderer, fitText(shown, bw - 8), box.x + 4, box.y + 4,
 				listening ? pal.white : (key < 0 ? withAlpha(pal.white, 100) : pal.white), false);
 	}
@@ -906,7 +902,7 @@ public class ClickGuiScreen extends Screen {
 		ctx.drawText(textRenderer, "Opens and closes this menu. Default key: Right Alt.", sx + 10, sy + 24, pal.muted, false);
 
 		if (listening) {
-			ctx.drawText(textRenderer, "> PRESS ANY KEY TO BIND - ESC TO CANCEL", sx + 10, sy + 38, pulse ? pal.accent : pal.white, true);
+			ctx.drawText(textRenderer, "> PRESS ANY KEY OR MOUSE BUTTON TO BIND - ESC CANCELS", sx + 10, sy + 38, pulse ? pal.accent : pal.white, true);
 		} else {
 			ctx.drawText(textRenderer, "CURRENT: " + keyName(ConfigManager.get().menuKey) + "  -  DEFAULT: RIGHT ALT",
 					sx + 10, sy + 38, pal.muted, false);
@@ -924,7 +920,7 @@ public class ClickGuiScreen extends Screen {
 		int keyBg = listening ? (pulse ? pal.listenBgHi : pal.listenBg) : (keyHover ? pal.primary : pal.primaryLo);
 		ctx.fill(bx, by, bx + keyW, by + bh, keyBorder);
 		ctx.fill(bx + 2, by + 2, bx + keyW - 2, by + bh - 2, keyBg);
-		String keyLabel = listening ? "PRESS A KEY..." : keyName(ConfigManager.get().menuKey);
+		String keyLabel = listening ? "PRESS KEY OR MOUSE..." : keyName(ConfigManager.get().menuKey);
 		ctx.drawText(textRenderer, keyLabel, bx + (keyW - textRenderer.getWidth(keyLabel)) / 2, by + 7,
 				pal.white, true);
 
@@ -1567,7 +1563,7 @@ public class ClickGuiScreen extends Screen {
 		ctx.drawText(textRenderer, "READY", left + 11, footerY + 5, withAlpha(pal.white, 130), false);
 
 		if (keybindListening != null) {
-			String hint = "KEYBIND // PRESS A KEY  ESC = CANCEL  BACKSPACE = CLEAR";
+			String hint = "KEYBIND // PRESS A KEY OR MOUSE BUTTON  ESC = CANCEL  BACKSPACE = CLEAR";
 			ctx.drawText(textRenderer, hint, right - 2 - textRenderer.getWidth(hint), footerY + 5, pal.accent, false);
 			return;
 		}
@@ -1676,6 +1672,25 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		updateLayout();
+
+		// While a bind or the menu key is being captured, a mouse button becomes the bind.
+		if (keybindListening != null || listening) {
+			int button = click.button();
+			if (button >= 0 && button <= Keybind.MAX_MOUSE_BUTTON) {
+				int code = Keybind.mouseCode(button);
+				if (keybindListening != null) {
+					ConfigManager.setModuleKey(keybindListening.getId(), code);
+					keybindListening = null;
+				} else {
+					ConfigManager.get().menuKey = code;
+					ConfigManager.save();
+					listening = false;
+				}
+				NyxClient.suppressKeyUntilRelease();
+				UiSound.click();
+			}
+			return true;
+		}
 
 		// Middle click on a module card toggles its favorite mark.
 		if (click.button() == 2) {

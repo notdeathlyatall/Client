@@ -9,7 +9,7 @@ A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated pur
 - **MACRO** is a new section for macro modules. It is empty for now.
 - **Search bar** under the header: type to filter modules in the open section.
 - Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**. Utility: **Scaffold** (modes Legit, GodBridge, TellyBridge), **AutoMace**, **SpearLunge**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
-- **Settings** tab with a **Menu Key** row: click the key button, then press the new key. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
+- **Settings** tab with a **Menu Key** row: click the key button, then press the new key or click a mouse button. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Rounded glass window and panels, a profile card at the top of the sidebar, pixel icons for every section, a big page title with the search box on the right, rounded module cards, pill switches, soft sliders and rounded dropdowns. Text uses Minecraft's pixel font.
 - Config is saved to `config/nyx.json` (keybind and module values).
 
@@ -222,7 +222,7 @@ The module picks the spear with the highest Lunge level in your hotbar. A plain 
 
 ### Other GUI additions
 
-- **Module keybinds**: right-click a module card to open its settings. The **KEYBIND** row is at the bottom of the card. Click it, then press a key to bind. Click it again or press Esc to cancel on the binding screen. Right-click the row or press Backspace/Delete while listening to clear it. Bound keys turn the module on and off in game. Keybinds save in `config/nyx.json` under `moduleKeys`.
+- **Module keybinds**: right-click a module card to open its settings. The **KEYBIND** row is at the bottom of the card. Click it, then press a key to bind. You can also click a mouse button: left, right, middle (the scroll wheel click) and side buttons 4 to 8. Click the row again or press Esc to cancel on the binding screen. Right-click the row or press Backspace/Delete while listening to clear it. Bound keys and mouse buttons turn the module on and off in game. Keybinds save in `config/nyx.json` under `moduleKeys`.
 - **Search bar**: click the box under the header and type to filter modules. Esc clears the text, Enter leaves the box. Click the X to clear.
 - **ALL** sidebar section: shows every module (header **ALL MODULES**). **ENABLED** shows the modules that are on. Both work with the search bar.
 - **MACRO** sidebar section: for macro modules. It has no modules yet and shows **NO MODULES IN THIS SECTION**.
@@ -258,11 +258,11 @@ Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 
 ## Controls
 
-- **Right Alt** (or your bound key): open / close the GUI
+- **Right Alt** (or your bound key or mouse button): open / close the GUI
 - **Esc**: close the GUI, or cancel key binding
 - **Left click a module card**: turn the module on or off
 - **Right click a module card**: open or close its settings
-- **Module keybind**: click the KEYBIND row in an expanded module card, then press a key. The key toggles the module in game.
+- **Module keybind**: click the KEYBIND row in an expanded module card, then press a key or click a mouse button (left, right, middle, side buttons 4 to 8). It toggles the module in game. For SpearLunge it is the jab button while the module is on.
 - **Click outside the window**: close the GUI
 - **Search bar**: click the box and type to filter modules in the open section. Esc clears, Enter leaves.
 - **Scroll wheel**: scroll the module list
