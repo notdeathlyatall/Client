@@ -2,8 +2,6 @@ package com.nyx.client.module;
 
 import java.util.Random;
 
-import com.nyx.client.mixin.ClientPlayerEntityAccessor;
-
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
@@ -17,28 +15,32 @@ import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.MathHelper;
 
 /**
- * HitFlick: flicks the view away and back onto the target during an attack to
- * change the knockback angle. Works for manual clicks and for generated clicks
- * (AutoClicker, Triggerbot) because all of them go through MinecraftClient.doAttack.
+ * HitFlick: turns the real camera away for a moment when you attack, then turns
+ * it back onto the target. Works for manual clicks and for generated clicks
+ * (AutoClicker, Triggerbot, AutoMace) because all of them go through
+ * MinecraftClient.doAttack.
  *
- * beforeAttack runs at the HEAD of doAttack: it rolls the chance, turns the real
- * camera by the Angle and lets the game send that turn as a normal movement packet.
- * afterAttack runs at the RETURN of doAttack: on a hit the camera stays flicked for
- * a short hold, then onFrame puts it back and the game sends the way back as a
- * normal movement packet. On a failed attack the view is put back at once. No raw
- * movement packet is built here, so the server never gets invalid movement data.
- * Blink holds outgoing packets during the flick and flushes them at once.
+ * beforeAttack runs at the HEAD of doAttack: it rolls the chance and turns the
+ * camera yaw by the Angle. The attack packet goes out right after that, while
+ * the server still knows the old look that points at the target, so the hitbox
+ * check passes. The game itself sends the flicked view in its normal movement
+ * packet at the end of the tick. afterAttack keeps the flick on a hit and puts
+ * the view back at once on a failed attack. The view stays flicked for at least
+ * two client ticks, then onFrame puts it back and the game sends the way back in
+ * its normal movement packet. No movement packet is sent by this module, and
+ * lastYaw / lastPitch are never set by hand, so the number of movement packets
+ * stays at the normal one per tick and the timer check stays clean.
  */
 public final class HitFlick {
 	private static final Random RANDOM = new Random();
-	/** Shortest time the view stays at the flick angle (about one tick). */
-	private static final long MIN_HOLD_NANOS = 50_000_000L;
+	/** Client ticks the camera stays at the flick angle. Two ticks = about 100 ms. */
+	private static final long HOLD_TICKS = 2L;
 
 	private static boolean flickActive = false;
 	private static boolean blinkStarted = false;
 	private static float savedYaw;
 	private static float savedPitch;
-	private static long flickUntilNanos = 0L;
+	private static long flickTick = 0L;
 	private static long lastAttemptMillis = 0L;
 
 	private HitFlick() {
@@ -102,24 +104,14 @@ public final class HitFlick {
 
 		savedYaw = p.getYaw();
 		savedPitch = p.getPitch();
-		float newYaw = savedYaw + (float) angle;
-		// Turn the camera for the flick. lastYaw and lastPitch are left alone, so the
-		// game sees a real view change and sends it as a normal rotation packet.
-		p.setYaw(newYaw);
-		p.setPitch(savedPitch);
+		// Turn the real camera now. lastYaw and lastPitch are left alone, so the
+		// game sends this look itself in its normal movement packet at the end of
+		// the tick, after the attack packet.
+		p.setYaw(savedYaw + (float) angle);
 
 		flickActive = true;
 		lastAttemptMillis = nowMs;
-		flickUntilNanos = System.nanoTime() + Math.max(MIN_HOLD_NANOS, delay * 1_000_000L);
-		// Ask the vanilla movement sender to send the flicked view BEFORE the attack
-		// goes out, so the knockback is pushed along the flicked angle. The game builds
-		// the packet itself (rotation only, real position and ground state), so the
-		// server never gets an invalid movement packet.
-		try {
-			((ClientPlayerEntityAccessor) p).nyx$sendMovementPackets();
-		} catch (Exception ignored) {
-			// Connection not ready: the next move packet carries the angle.
-		}
+		flickTick = p.age;
 		if (bool(m, "blink")) {
 			Blink.begin();
 			blinkStarted = true;
@@ -135,21 +127,17 @@ public final class HitFlick {
 		if (!flickActive) return;
 		if (!attacked) {
 			restore(client == null ? null : client.player);
-			return;
 		}
-		// A hit: keep the flick angle for the hold time and let the attack-packet go out.
-		Module m = Modules.get(Modules.HIT_FLICK);
-		long delay = m == null ? 0L : Math.max(0L, Math.round(num(m, "flick_delay")));
-		flickUntilNanos = System.nanoTime() + Math.max(MIN_HOLD_NANOS, delay * 1_000_000L);
 	}
 
 	/** Called once per rendered frame. Puts the view back after a flick. */
 	public static void onFrame(MinecraftClient client) {
 		if (!flickActive) return;
 		Module m = Modules.get(Modules.HIT_FLICK);
-		if (client == null || client.player == null || m == null || !m.isEnabled()
-				|| System.nanoTime() >= flickUntilNanos) {
-			restore(client == null ? null : client.player);
+		ClientPlayerEntity p = client == null ? null : client.player;
+		if (p == null || m == null || !m.isEnabled()
+				|| p.age < flickTick || p.age >= flickTick + HOLD_TICKS) {
+			restore(p);
 		}
 	}
 
@@ -165,7 +153,7 @@ public final class HitFlick {
 			Blink.cancel();
 		}
 		flickActive = false;
-		flickUntilNanos = 0L;
+		flickTick = 0L;
 	}
 
 	private static void restore(ClientPlayerEntity p) {
@@ -176,8 +164,8 @@ public final class HitFlick {
 			Blink.cancel();
 		}
 		if (p == null) return;
-		// Put the camera back. lastYaw and lastPitch stay as the game left them after
-		// the flick packet, so the next tick sends the way back as a normal rotation packet.
+		// Put the camera back. lastYaw and lastPitch stay as the game left them,
+		// so the game sends the way back in its normal movement packet.
 		p.setYaw(savedYaw);
 		p.setPitch(savedPitch);
 	}

@@ -135,8 +135,6 @@ public final class AutoMace {
 		if (silentSaved && nowNs >= silentRestoreNanos) {
 			p.setYaw(silentYaw);
 			p.setPitch(silentPitch);
-			p.lastYaw = silentYaw;
-			p.lastPitch = silentPitch;
 			silentSaved = false;
 		}
 
@@ -399,8 +397,6 @@ public final class AutoMace {
 		if (silentSaved && client != null && client.player != null) {
 			client.player.setYaw(silentYaw);
 			client.player.setPitch(silentPitch);
-			client.player.lastYaw = silentYaw;
-			client.player.lastPitch = silentPitch;
 		}
 		silentSaved = false;
 		silentRestoreNanos = 0L;
@@ -489,8 +485,6 @@ public final class AutoMace {
 			silentRestoreNanos = System.nanoTime() + 110_000_000L;
 			p.setYaw(targetYaw);
 			p.setPitch(targetPitch);
-			p.lastYaw = targetYaw;
-			p.lastPitch = targetPitch;
 			return;
 		}
 		// Frame-based ease: close a fixed share of the remaining angle per frame.
@@ -500,10 +494,10 @@ public final class AutoMace {
 		float pitchDelta = (float) MathHelper.wrapDegrees(targetPitch - p.getPitch());
 		float newYaw = p.getYaw() + yawDelta * fraction;
 		float newPitch = MathHelper.clamp(p.getPitch() + pitchDelta * fraction, -90.0f, 90.0f);
+		// Let the game send this view itself in its normal movement packet, so the
+		// server always has the same look as the client when the attack lands.
 		p.setYaw(newYaw);
 		p.setPitch(newPitch);
-		p.lastYaw = newYaw;
-		p.lastPitch = newPitch;
 	}
 
 	/**

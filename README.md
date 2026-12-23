@@ -153,7 +153,7 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 
 ### Combat — HitFlick
 
-Flicks your view off the target and back during an attack to alter the knockback angle. Works for manual clicks and for clicks from AutoClicker or Triggerbot, because all clicks go through the vanilla attack. The flick turns your real camera by the Angle. The game then sends that look to the server as a normal movement packet BEFORE the attack packet, so the server uses the flicked look for the knockback and never gets an invalid movement packet. On a hit the camera stays flicked for the Flick Delay time (at least 50 ms), then returns to the old view. On a failed attack the view returns at once. The return runs in the frame loop and in the client tick loop, so the camera always comes back, and the way back is also sent as a normal movement packet.
+Flicks your real camera off the target and back during an attack. Works for manual clicks and for clicks from AutoClicker, Triggerbot or AutoMace, because all clicks go through the vanilla attack. The flick turns your camera by the Angle when the attack goes out, so the attack packet is sent with the look that points at the target (the hitbox check passes). The game then sends the flicked look itself in its normal movement packet at the end of the tick. On a hit the camera stays flicked for two ticks (about 100 ms), then returns to the old view. On a failed attack the view returns at once. The return runs in the frame loop and in the client tick loop, and the way back goes out in the next normal movement packet. HitFlick never sends a movement packet on its own and never sets `lastYaw` or `lastPitch`, so the movement packet rate stays at one per tick (the timer check stays clean).
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
@@ -170,7 +170,7 @@ Flicks your view off the target and back during an attack to alter the knockback
 | Randomize Offset | slider 0–180 deg | 10 deg | Max angle range around Angle. 10 means Angle plus or minus 5 degrees. Shown when Randomize Offset is on. |
 | Strafe Invert | toggle | off | Flips the flick side when you strafe toward that side. |
 | Select Hits | toggle | off | Only starts a flick when the target is vulnerable (not in damage immunity and not blocking). |
-| Blink | toggle | off | Holds outgoing packets during the flick and sends them when the attack is sent. |
+| Blink | toggle | off | Holds outgoing packets during the attack and sends them right after. |
 | Limit to Items | toggle | off | Only flicks while you hold a listed item. Empty list = any item in hand. |
 | Limit Items List | text | empty | Items HitFlick works with. Same format as the AimAssist list above. |
 
