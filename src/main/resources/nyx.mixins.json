@@ -9,7 +9,6 @@
 		"KeyBindingAccessor",
 		"KeyBindingMixin",
 		"ClientConnectionMixin",
-		"CameraAccessor",
 		"CameraMixin",
 		"EntityMixin"
 	],

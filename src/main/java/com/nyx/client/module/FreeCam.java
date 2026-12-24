@@ -2,7 +2,6 @@ package com.nyx.client.module;
 
 import java.util.Locale;
 
-import com.nyx.client.mixin.CameraAccessor;
 import com.nyx.client.mixin.KeyBindingAccessor;
 
 import net.minecraft.client.MinecraftClient;
@@ -120,12 +119,24 @@ public final class FreeCam {
 		return true;
 	}
 
-	/** Puts the camera at the free cam position and angles. Returns true when the camera was set. */
-	public static boolean overrideCamera(ClientPlayerEntity p, CameraAccessor cam) {
-		if (!active || p == null || p != MinecraftClient.getInstance().player) return false;
-		cam.nyx$setPos(pos.x, pos.y, pos.z);
-		cam.nyx$setRotation(camYaw, camPitch);
-		return true;
+	/** True when Free Cam must set the camera this frame. */
+	public static boolean overrideCamera(ClientPlayerEntity p) {
+		return active && p != null && p == MinecraftClient.getInstance().player;
+	}
+
+	/** Camera position for Free Cam, applied by CameraMixin. */
+	public static Vec3d cameraPos() {
+		return pos;
+	}
+
+	/** Camera yaw for Free Cam, applied by CameraMixin. */
+	public static float cameraYaw() {
+		return camYaw;
+	}
+
+	/** Camera pitch for Free Cam, applied by CameraMixin. */
+	public static float cameraPitch() {
+		return camPitch;
 	}
 
 	/** True for the body movement keys while the camera moves instead of the body. */

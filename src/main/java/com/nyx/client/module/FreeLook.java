@@ -1,7 +1,5 @@
 package com.nyx.client.module;
 
-import com.nyx.client.mixin.CameraAccessor;
-
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
@@ -55,11 +53,19 @@ public final class FreeLook {
 		return true;
 	}
 
-	/** Puts the free look angles on the camera. Returns true when the camera was set. */
-	public static boolean overrideCamera(ClientPlayerEntity p, CameraAccessor cam) {
+	/** True when Free Look must set the camera rotation this frame. */
+	public static boolean overrideCamera(ClientPlayerEntity p) {
 		if (!active || p == null || p != MinecraftClient.getInstance().player) return false;
-		if (FreeCam.isActive()) return false;
-		cam.nyx$setRotation(camYaw, camPitch);
-		return true;
+		return !FreeCam.isActive();
+	}
+
+	/** Camera yaw for Free Look, applied by CameraMixin. */
+	public static float cameraYaw() {
+		return camYaw;
+	}
+
+	/** Camera pitch for Free Look, applied by CameraMixin. */
+	public static float cameraPitch() {
+		return camPitch;
 	}
 }
