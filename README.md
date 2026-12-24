@@ -153,7 +153,7 @@ Attacks for you when your crosshair is over a valid target. The click is a norma
 
 ### Combat — HitFlick
 
-Flicks your real camera off the target and back during an attack. Works for manual clicks and for clicks from AutoClicker, Triggerbot or AutoMace, because all clicks go through the vanilla attack. The flick turns your camera by the Angle when the attack goes out, so the attack packet is sent with the look that points at the target (the hitbox check passes). The game then sends the flicked look itself in its normal movement packet at the end of the tick. On a hit the camera stays flicked for two ticks (about 100 ms), then returns to the old view. On a failed attack the view returns at once. The return runs in the frame loop and in the client tick loop, and the way back goes out in the next normal movement packet. HitFlick never sends a movement packet on its own and never sets `lastYaw` or `lastPitch`, so the movement packet rate stays at one per tick (the timer check stays clean).
+Flicks your real camera off the target and back during an attack. Works for manual clicks and for clicks from AutoClicker, Triggerbot or AutoMace, because all clicks go through the vanilla attack. The flick turns your camera by the Angle when the attack goes out, so the attack packet is sent with the look that points at the target (the hitbox check passes). The game then sends the flicked look itself in its normal movement packet at the end of the tick. The camera stays flicked for two ticks (about 100 ms), then returns to the old view. On 1.21.11 the vanilla attack returns false for entity hits, so the flick is never dropped by the attack result. The return runs in the frame loop and in the client tick loop, and the way back goes out in the next normal movement packet. HitFlick never sends a movement packet on its own and never sets `lastYaw` or `lastPitch`, so the movement packet rate stays at one per tick (the timer check stays clean).
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ Selects and swaps to an appropriate mace when attacking. While you fall for a ma
 | Aim Speed | slider 1–100 % | 35 % | How fast the view closes the angle each rendered frame. Low = smooth, high = strong lock. The rate doubles while a smash is ready. Shown when Aim is on. |
 | Aim Range | slider 1–6 m | 4.5 m | Max horizontal distance at which AutoMace looks for a target and swaps to a mace. |
 | Attack | toggle | on | Attacks a valid mace target automatically while you fall. |
-| Catch | toggle | off | Only hits when the hit can land: your crosshair must be on the target right now, like Triggerbot. With Aim on, the hit waits until the view has turned onto the target. |
+| Catch | toggle | off | Only hits when the hit can land: your crosshair must be on the target right now, like Triggerbot. With Catch on, the mace is only selected when the hit can land. The mace is selected earlier when the target holds up a shield, so the counter is ready. |
 | Max Clicks | slider 1–10 | 3 | Most attacks in one fall. Each click waits for the full attack cooldown, so it never spams. |
 | Extra Delay | slider -10–10 t | 0 t | Extra delay after the attack cooldown. Negative values attack early. The mace smash does not skip the cooldown. |
 | Auto Unequip Elytra | toggle | off | Swaps your Elytra for a chestplate only while you dive at a target that is close and visible, so the fall counts as a mace smash. Swaps are spaced at least 15 ticks apart. |
@@ -223,19 +223,19 @@ The module picks the spear with the highest Lunge level in your hotbar. A plain 
 
 ### Utility — PearlCatch
 
-Throws an ender pearl and a wind charge so the pearl catches the wind charge in the air, redirecting its flight. Press the module bind while PearlCatch is on to start. The bind does not turn the module off while it is on: turn PearlCatch on and off in the Click GUI. An ender pearl and a wind charge must both be in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and turns itself off. Each throw is a normal right click through the vanilla mouse handler.
+Throws a wind charge and an ender pearl so the pearl catches the wind charge in the air, redirecting its flight. Press the module bind while PearlCatch is on to start. The bind does not turn the module off while it is on: it is the start key, like SpearLunge. Turn PearlCatch on and off in the Click GUI. An ender pearl and a wind charge must both be in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and stays on. Press the bind again to run it again. Each throw is a normal right click through the vanilla mouse handler.
 
-The wind charge aims at the real pearl in the air, using a tick by tick path prediction. For this reason a pearl that goes a little to the side still gets caught.
+The pearl aims at the real wind charge in the air, using tick by tick path prediction with the real game physics (pearl: speed 1.5, drag 0.99, gravity 0.03; wind charge: speed 1.5, drag 0.95, no gravity). The wind charge is slower, so the pearl catches up to it. For this reason a wind charge that goes a little to the side still gets caught.
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
-| Aim Mode | UPWARD / CURRENT | UPWARD | UPWARD: throws the pearl straight up before aiming the wind charge to intercept it. CURRENT: throws in the direction you are looking. |
-| Aim Speed | slider 1–100 % | 35 % | How quickly PearlCatch aims each throw. Low = slow, high = fast. |
+| Aim Mode | UPWARD / CURRENT | UPWARD | UPWARD: throws the wind charge straight up, then throws the pearl up to catch it. CURRENT: throws the wind charge in the direction you are looking, then aims the pearl at it. |
+| Aim Speed | slider 1–100 % | 35 % | How quickly PearlCatch aims the pearl throw. Low = slow, high = fast. |
 | Silent Aim | toggle | off | Turns your view only for the throw and puts it back after. Your camera does not stay on the aim. |
-| Charge Delay | slider 0–20 t | 6 t | How many ticks PearlCatch waits after throwing the pearl before throwing the wind charge. |
+| Charge Delay | slider 0–20 t | 6 t | How many ticks PearlCatch waits after throwing the wind charge before throwing the pearl. |
 | Notifications | toggle | on | Shows a notification when a catch fails. |
 
-Array list value **PEARLCATCH // STATE** shows `PEARL`, `CHARGE`, `AIM` or `DONE` while the sequence runs.
+Array list value **PEARLCATCH // STATE** shows `WIND`, `CHARGE`, `AIM` or `DONE` while the sequence runs.
 
 ### Utility — Free Look
 

@@ -24,12 +24,19 @@ import net.minecraft.util.math.MathHelper;
  * camera yaw by the Angle. The attack packet goes out right after that, while
  * the server still knows the old look that points at the target, so the hitbox
  * check passes. The game itself sends the flicked view in its normal movement
- * packet at the end of the tick. afterAttack keeps the flick on a hit and puts
- * the view back at once on a failed attack. The view stays flicked for at least
- * two client ticks, then onFrame puts it back and the game sends the way back in
- * its normal movement packet. No movement packet is sent by this module, and
- * lastYaw / lastPitch are never set by hand, so the number of movement packets
- * stays at the normal one per tick and the timer check stays clean.
+ * packet at the end of the tick. The view stays flicked for at least two client
+ * ticks, then onFrame puts it back and the game sends the way back in its
+ * normal movement packet.
+ *
+ * <p>1.21.11 note: MinecraftClient.doAttack() returns false for entity hits
+ * (it only returns true when a block breaks). So afterAttack must not put the
+ * view back when the return value is false. On 1.21.11 that would remove the
+ * flick in the same call and the camera would never move. The flick is only
+ * ended by the tick counter in onFrame / onTick.</p>
+ *
+ * <p>No movement packet is sent by this module, and lastYaw / lastPitch are
+ * never set by hand, so the number of movement packets stays at the normal one
+ * per tick and the timer check stays clean.</p>
  */
 public final class HitFlick {
 	private static final Random RANDOM = new Random();
@@ -118,15 +125,16 @@ public final class HitFlick {
 		}
 	}
 
-	/** Called after doAttack with its result. Flushes Blink and keeps or drops the flick. */
+	/**
+	 * Called after doAttack. Flushes Blink. The flick is kept on every attack:
+	 * on 1.21.11 doAttack returns false for entity hits, so the return value
+	 * must not drop the flick (that removed the camera turn at once). onFrame
+	 * puts the view back after HOLD_TICKS.
+	 */
 	public static void afterAttack(MinecraftClient client, boolean attacked) {
 		if (blinkStarted) {
 			blinkStarted = false;
 			Blink.flush();
-		}
-		if (!flickActive) return;
-		if (!attacked) {
-			restore(client == null ? null : client.player);
 		}
 	}
 

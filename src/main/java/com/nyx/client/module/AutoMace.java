@@ -300,10 +300,18 @@ public final class AutoMace {
 		}
 		if (smashReady) smashArmed = true;
 
-		// Mace swap: only when the target is close to you (near its head).
+		// Mace swap rules. Close means the target is near you (near its head).
 		boolean closeNow = target != null && horizontal(p, target) <= aimRange
 				&& Math.abs(target.getEyeY() - p.getEyeY()) <= 4.5;
-		if (maceSlot >= 0 && (closeNow || (crosshairValid && crosshairEntity == attackTarget))) {
+		boolean canHitNow = crosshairValid && crosshairEntity == attackTarget;
+		boolean shieldUp = attackTarget.isBlocking();
+		// With Catch on, swap to the mace only when the hit can land, like a
+		// plain hit check. With a shield up, swap earlier (while only close) so
+		// the shield counter is ready before the hit.
+		boolean swapNow = bool(m, "catch")
+				? (canHitNow || (shieldUp && closeNow))
+				: (closeNow || canHitNow);
+		if (maceSlot >= 0 && swapNow) {
 			selectSlot(p, maceSlot);
 		} else if (maceSlot < 0) {
 			notifyFail(m, "SMASH FAILED", "NO MACE IN HOTBAR");

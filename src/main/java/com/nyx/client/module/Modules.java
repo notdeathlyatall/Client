@@ -140,7 +140,7 @@ public final class Modules {
 				.option(Option.slider("aim_speed", "Aim Speed", "How fast the view closes the angle to the target each frame. Low = smooth, high = strong lock.", 1, 100, 1, 35, "%").showWhen("aim", "ON"))
 				.option(Option.slider("aim_range", "Aim Range", "Max horizontal distance at which AutoMace looks for a target.", 1.0, 6.0, 0.5, 4.5, "m"))
 				.option(Option.toggle("attack", "Attack", "Attacks a valid mace target automatically while you are falling.", true))
-				.option(Option.toggle("catch", "Catch", "Only hits when the hit can land: the crosshair must be on the target, like Triggerbot."))
+				.option(Option.toggle("catch", "Catch", "Only hits when the hit can land: the crosshair must be on the target, like Triggerbot. With Catch on, the mace is only selected when the hit can land. The mace is selected earlier when the target holds up a shield, so the counter is ready."))
 				.option(Option.slider("max_clicks", "Max Clicks", "Most attacks in one fall, from 1 to 10. Each click waits for the full attack cooldown, so it never spams.", 1, 10, 1, 3, ""))
 				.option(Option.slider("extra_delay", "Extra Delay", "Extra delay after the attack cooldown, in ticks. Negative values attack early.", -10, 10, 1, 0, "t"))
 				.option(Option.toggle("auto_unequip_elytra", "Auto Unequip Elytra", "Swaps your Elytra for a chestplate when diving at a target, so the fall counts as a mace smash."))
@@ -166,12 +166,12 @@ public final class Modules {
 				.value("lunge", "LUNGE", SpearLunge::lungeText));
 
 		// UTILITY
-		ALL.add(Module.toggle(PEARL_CATCH, "PearlCatch", "Throws an ender pearl and a wind charge so the pearl catches the wind charge in the air, redirecting its flight. Press the module bind to start. Needs an ender pearl and a wind charge in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and disables itself.", Category.UTILITY)
+		ALL.add(Module.toggle(PEARL_CATCH, "PearlCatch", "Throws a wind charge and an ender pearl so the pearl catches the wind charge in the air, redirecting its flight. Press the module bind to start. Needs an ender pearl and a wind charge in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and stays on, like SpearLunge.", Category.UTILITY)
 				.value("state", "STATE", PearlCatch::stateText)
-				.option(Option.mode("aim_mode", "Aim Mode", "UPWARD: throws the pearl straight up before aiming the wind charge to intercept it. CURRENT: throws in the direction you are looking.", "UPWARD", "CURRENT"))
-				.option(Option.slider("aim_speed", "Aim Speed", "How quickly PearlCatch aims each throw. Low = slow, high = fast.", 1, 100, 1, 35, "%"))
+				.option(Option.mode("aim_mode", "Aim Mode", "UPWARD: throws the wind charge straight up, then throws the pearl up to catch it. CURRENT: throws the wind charge in the direction you are looking, then aims the pearl at it.", "UPWARD", "CURRENT"))
+				.option(Option.slider("aim_speed", "Aim Speed", "How quickly PearlCatch aims the pearl throw. Low = slow, high = fast.", 1, 100, 1, 35, "%"))
 				.option(Option.toggle("silent_aim", "Silent Aim", "Uses the Silent Aim system. Turns your view only for the throw and puts it back after."))
-				.option(Option.slider("charge_delay", "Charge Delay", "How many ticks PearlCatch waits after throwing the pearl before throwing the wind charge.", 0, 20, 1, 6, "t"))
+				.option(Option.slider("charge_delay", "Charge Delay", "How many ticks PearlCatch waits after throwing the wind charge before throwing the pearl.", 0, 20, 1, 6, "t"))
 				.option(Option.toggle("notifications", "Notifications", "Shows a notification when a catch fails.", true)));
 
 		// UTILITY
