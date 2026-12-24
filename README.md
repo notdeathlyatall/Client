@@ -221,6 +221,36 @@ Swaps to a spear with the Lunge enchantment and jabs with it when the module bin
 
 The module picks the spear with the highest Lunge level in your hotbar. A plain spear without Lunge is ignored. If the cooldown is not charged, the bind press does nothing. Array list value **SPEARLUNGE // LUNGE** shows `LUNGE` right after a lunge.
 
+### Utility — PearlCatch
+
+Throws an ender pearl and a wind charge so the pearl catches the wind charge in the air, redirecting its flight. Press the module bind while PearlCatch is on to start. The bind does not turn the module off while it is on: turn PearlCatch on and off in the Click GUI. An ender pearl and a wind charge must both be in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and turns itself off. Each throw is a normal right click through the vanilla mouse handler.
+
+The wind charge aims at the real pearl in the air, using a tick by tick path prediction. For this reason a pearl that goes a little to the side still gets caught.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Aim Mode | UPWARD / CURRENT | UPWARD | UPWARD: throws the pearl straight up before aiming the wind charge to intercept it. CURRENT: throws in the direction you are looking. |
+| Aim Speed | slider 1–100 % | 35 % | How quickly PearlCatch aims each throw. Low = slow, high = fast. |
+| Silent Aim | toggle | off | Turns your view only for the throw and puts it back after. Your camera does not stay on the aim. |
+| Charge Delay | slider 0–20 t | 6 t | How many ticks PearlCatch waits after throwing the pearl before throwing the wind charge. |
+| Notifications | toggle | on | Shows a notification when a catch fails. |
+
+Array list value **PEARLCATCH // STATE** shows `PEARL`, `CHARGE`, `AIM` or `DONE` while the sequence runs.
+
+### Utility — Free Look
+
+Lets you look around with the mouse while your body keeps the look it had when you turned Free Look on. Movement still follows the body. The mouse look goes to the camera angles of the module, so your real yaw and pitch do not change and the server sees the same look. Turn Free Look off to look with your body again. Attacks and item use follow the camera direction, so turn Free Look off to fight. Array list value **FREE LOOK // ACTIVE** shows `ACTIVE` while the module runs.
+
+### Utility — Free Cam
+
+Detaches the camera from your body. The movement keys, Space and Shift move the camera and the mouse turns it. Your body stays still: the movement keys are reported as not pressed, and the mouse look goes to the camera. Attacks and item use are blocked while the camera is away from your body. The camera stays within 64 blocks of your body. Turn Free Cam off to go back to your body.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Speed | slider 1–40 m/s | 12 m/s | Camera move speed in blocks per second. |
+
+Array list value **FREE CAM // DISTANCE** shows the distance from your body to the camera, for example `4.2m`.
+
 ### Other GUI additions
 
 - **Module keybinds**: right-click a module card to open its settings. The **KEYBIND** row is at the bottom of the card. Click it, then press a key to bind. You can also click a mouse button: left, right, middle (the scroll wheel click) and side buttons 4 to 8. Click the row again or press Esc to cancel on the binding screen. Right-click the row or press Backspace/Delete while listening to clear it. Bound keys and mouse buttons turn the module on and off in game. Keybinds save in `config/nyx.json` under `moduleKeys`.

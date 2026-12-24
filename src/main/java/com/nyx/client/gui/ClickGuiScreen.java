@@ -1240,6 +1240,7 @@ public class ClickGuiScreen extends Screen {
 			y = hudSlider(ctx, "hud.map.opacity", "MAP OPACITY", sx, y, sw, mouseX, mouseY);
 			y = hudToggle(ctx, "hud.map.rounded", "ROUNDED CORNERS", sx, y, sw, mouseX, mouseY);
 			y = hudToggle(ctx, "hud.map.border", "BORDER", sx, y, sw, mouseX, mouseY);
+			y = hudToggle(ctx, "hud.map.legend", "COLOR LEGEND", sx, y, sw, mouseX, mouseY);
 			y = hudHex(ctx, "hud.map.color", "MAP TINT/COLOR (HEX)", sx, y, sw, mouseX, mouseY);
 			ctx.drawText(textRenderer, "MAP: BUILT-IN DONUT SMP REGION MAP. RED DOT = YOUR POSITION.", sx + 8, y + 4, pal.primaryDim | 0xFF000000, false);
 			y += 12;

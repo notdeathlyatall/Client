@@ -8,7 +8,10 @@
 		"MouseAccessor",
 		"KeyBindingAccessor",
 		"KeyBindingMixin",
-		"ClientConnectionMixin"
+		"ClientConnectionMixin",
+		"CameraAccessor",
+		"CameraMixin",
+		"EntityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

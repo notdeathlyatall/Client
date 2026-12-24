@@ -1,5 +1,6 @@
 package com.nyx.client.mixin;
 
+import com.nyx.client.module.FreeCam;
 import com.nyx.client.module.Scaffold;
 import com.nyx.client.module.SnapTap;
 
@@ -20,6 +21,8 @@ public abstract class KeyBindingMixin {
 	private void nyx$snapTapSuppress(CallbackInfoReturnable<Boolean> cir) {
 		KeyBinding self = (KeyBinding) (Object) this;
 		if (SnapTap.isBindingSuppressed(self)) {
+			cir.setReturnValue(false);
+		} else if (FreeCam.isBindingSuppressed(self)) {
 			cir.setReturnValue(false);
 		} else if (Scaffold.isSneakForced(self)) {
 			cir.setReturnValue(true);

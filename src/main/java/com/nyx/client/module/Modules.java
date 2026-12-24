@@ -16,6 +16,9 @@ public final class Modules {
 	public static final String HIT_FLICK = "hit_flick";
 	public static final String AUTO_MACE = "auto_mace";
 	public static final String SPEAR_LUNGE = "spear_lunge";
+	public static final String PEARL_CATCH = "pearl_catch";
+	public static final String FREE_LOOK = "free_look";
+	public static final String FREE_CAM = "free_cam";
 	public static final String SCAFFOLD = "scaffold";
 
 	private static final List<Module> ALL = new ArrayList<>();
@@ -161,6 +164,24 @@ public final class Modules {
 				.option(Option.toggle("return_to_slot", "Return to Last Slot", "Swaps back to the slot you were holding before the lunge.", true))
 				.option(Option.slider("return_delay", "Return Delay", "Delay before swapping back, in ticks.", 0, 40, 1, 10, " t").showWhen("return_to_slot", "ON"))
 				.value("lunge", "LUNGE", SpearLunge::lungeText));
+
+		// UTILITY
+		ALL.add(Module.toggle(PEARL_CATCH, "PearlCatch", "Throws an ender pearl and a wind charge so the pearl catches the wind charge in the air, redirecting its flight. Press the module bind to start. Needs an ender pearl and a wind charge in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and disables itself.", Category.UTILITY)
+				.value("state", "STATE", PearlCatch::stateText)
+				.option(Option.mode("aim_mode", "Aim Mode", "UPWARD: throws the pearl straight up before aiming the wind charge to intercept it. CURRENT: throws in the direction you are looking.", "UPWARD", "CURRENT"))
+				.option(Option.slider("aim_speed", "Aim Speed", "How quickly PearlCatch aims each throw. Low = slow, high = fast.", 1, 100, 1, 35, "%"))
+				.option(Option.toggle("silent_aim", "Silent Aim", "Uses the Silent Aim system. Turns your view only for the throw and puts it back after."))
+				.option(Option.slider("charge_delay", "Charge Delay", "How many ticks PearlCatch waits after throwing the pearl before throwing the wind charge.", 0, 20, 1, 6, "t"))
+				.option(Option.toggle("notifications", "Notifications", "Shows a notification when a catch fails.", true)));
+
+		// UTILITY
+		ALL.add(Module.toggle(FREE_LOOK, "Free Look", "Lets you look around with the mouse while your body keeps the look it had when you turned Free Look on. Movement still follows the body.", Category.UTILITY)
+				.value("active", "ACTIVE", FreeLook::activeText));
+
+		// UTILITY
+		ALL.add(Module.toggle(FREE_CAM, "Free Cam", "Detaches the camera from your body. The movement keys, Space and Shift move the camera and the mouse turns it. Your body stays still.", Category.UTILITY)
+				.value("distance", "DISTANCE", FreeCam::distanceText)
+				.option(Option.slider("speed", "Speed", "Camera move speed in blocks per second.", 1, 40, 1, 12, "m/s")));
 
 		// MOVEMENT
 		ALL.add(Module.toggle(SNAP_TAP, "Snap Tap", "While two opposite keys are held, only the key pressed last moves you.", Category.MOVEMENT)

@@ -15,6 +15,7 @@ import com.nyx.client.module.Module;
 import com.nyx.client.module.ModuleType;
 import com.nyx.client.module.Modules;
 import com.nyx.client.module.Option;
+import com.nyx.client.module.PearlCatch;
 import com.nyx.client.module.SpearLunge;
 import com.nyx.client.module.OptionType;
 import com.nyx.client.notify.NotificationManager;
@@ -95,6 +96,11 @@ public class NyxClient implements ClientModInitializer {
 				if (Modules.SPEAR_LUNGE.equals(m.getId())) {
 					// SpearLunge uses its bind as a jab key while it is on.
 					SpearLunge.trigger(client);
+					continue;
+				}
+				if (Modules.PEARL_CATCH.equals(m.getId())) {
+					// PearlCatch uses its bind as the start key while it is on.
+					PearlCatch.trigger(client);
 					continue;
 				}
 				m.toggle();

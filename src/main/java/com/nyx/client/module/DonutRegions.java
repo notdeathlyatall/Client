@@ -33,6 +33,12 @@ public final class DonutRegions {
 	private DonutRegions() {
 	}
 
+	/** Region name index (into REGION_NAMES) of a grid cell, or -1 for a bad cell. */
+	public static int nameIndexAtCell(int col, int row) {
+		if (col < 0 || col >= GRID || row < 0 || row >= GRID) return -1;
+		return LAYOUT[row * GRID + col][1];
+	}
+
 	/** True when the position is inside the DonutSMP Overworld map border. */
 	public static boolean inMap(double x, double z) {
 		return x >= MAP_MIN && x <= MAP_MAX && z >= MAP_MIN && z <= MAP_MAX;

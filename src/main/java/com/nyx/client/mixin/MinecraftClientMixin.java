@@ -5,6 +5,9 @@ import com.nyx.client.module.AutoClicker;
 import com.nyx.client.module.AutoMace;
 import com.nyx.client.module.HitFlick;
 import com.nyx.client.module.BlockHit;
+import com.nyx.client.module.FreeCam;
+import com.nyx.client.module.FreeLook;
+import com.nyx.client.module.PearlCatch;
 import com.nyx.client.module.Scaffold;
 import com.nyx.client.module.SnapTap;
 import com.nyx.client.module.SpearLunge;
@@ -35,6 +38,9 @@ public abstract class MinecraftClientMixin {
 		Scaffold.onFrame(client);
 		SnapTap.onFrame(client);
 		SpearLunge.onFrame(client);
+		FreeLook.onFrame(client);
+		FreeCam.onFrame(client);
+		PearlCatch.onFrame(client);
 		Triggerbot.onFrame(client);
 		AutoMace.onFrame(client);
 		HitFlick.onFrame(client);
@@ -51,6 +57,10 @@ public abstract class MinecraftClientMixin {
 
 	@Inject(method = "doItemUse()V", at = @At("HEAD"), cancellable = true)
 	private void nyx$beforeItemUse(CallbackInfo ci) {
+		if (FreeCam.isActive()) {
+			ci.cancel();
+			return;
+		}
 		if (BlockHit.cancelManualUse()) {
 			ci.cancel();
 		}
@@ -58,6 +68,11 @@ public abstract class MinecraftClientMixin {
 
 	@Inject(method = "doAttack()Z", at = @At("HEAD"))
 	private void nyx$beforeAttack(CallbackInfoReturnable<Boolean> cir) {
+		if (FreeCam.isActive()) {
+			// The camera is away from the body, so an attack would not match your look.
+			cir.setReturnValue(false);
+			return;
+		}
 		if (AutoClicker.consumeGeneratedAttack()) {
 			// A click that was just generated must not be cut down by the 10 tick
 			// penalty vanilla applies after a swing that hit nothing.

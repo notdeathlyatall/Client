@@ -73,6 +73,8 @@ public final class HudManager {
 	private static final String BUNDLED_MAP = "/assets/nyx/textures/hud/donut_map.png";
 	/** DonutSMP Overworld bounds: X and Z from -225000 to 225000. */
 	private static final String DEFAULT_MAP_CAL = "-225000,225000,-225000,225000";
+	/** One map colour per region name, read from the map image when it loads. */
+	private static final int[] REGION_COLORS = new int[DonutRegions.REGION_NAMES.length];
 	private static boolean mapTried = false;
 	private static boolean mapLoaded = false;
 	private static int mapTexW = 0, mapTexH = 0;
@@ -105,6 +107,7 @@ public final class HudManager {
 		DEF_BOOL.put("hud.arraylist.catcolor", false);
 		DEF_BOOL.put("hud.map.rounded", true);
 		DEF_BOOL.put("hud.map.border", true);
+		DEF_BOOL.put("hud.map.legend", true);
 		DEF_BOOL.put("hud.blockcount.show", true);
 		DEF_BOOL.put("hud.blockcount.bg", true);
 		DEF_BOOL.put("hud.blockcount.border", true);
@@ -638,6 +641,7 @@ public final class HudManager {
 				NativeImage img = NativeImage.read(stream);
 				mapTexW = img.getWidth();
 				mapTexH = img.getHeight();
+				sampleRegionColors(img);
 				NativeImageBackedTexture tex = new NativeImageBackedTexture(() -> "nyx_donut_map", img);
 				mc.getTextureManager().registerTexture(MAP_ID, tex);
 				mapLoaded = true;
@@ -675,26 +679,29 @@ public final class HudManager {
 		ctx.fill(x, y, x + size, y + size, bg);
 		if (mapLoaded && mapTexW > 0 && mapTexH > 0) {
 			double zoom = Math.max(0.5, Math.min(4.0, num("hud.map.zoom", 1.0)));
-			int drawSize = (int) Math.round(size * zoom);
-			int ox = x - (drawSize - size) / 2;
-			int oy = y - (drawSize - size) / 2;
+			// Fit the whole picture inside the widget and keep the shape of the image.
+			double fit = Math.min(size / (double) mapTexW, size / (double) mapTexH);
+			int drawW = Math.max(1, (int) Math.round(mapTexW * fit * zoom));
+			int drawH = Math.max(1, (int) Math.round(mapTexH * fit * zoom));
+			int ox = x + (size - drawW) / 2;
+			int oy = y + (size - drawH) / 2;
 			if (zoom > 1.0 && mc.player != null) {
 				// Zoomed in: pan the map so your dot stays in the middle.
 				double[] uv = worldToMap(mc.player.getX(), mc.player.getZ());
 				if (uv != null) {
-					ox = (int) Math.round(x + size / 2.0 - uv[0] * drawSize);
-					oy = (int) Math.round(y + size / 2.0 - uv[1] * drawSize);
-					ox = Math.max(x + size - drawSize, Math.min(x, ox));
-					oy = Math.max(y + size - drawSize, Math.min(y, oy));
+					ox = (int) Math.round(x + size / 2.0 - uv[0] * drawW);
+					oy = (int) Math.round(y + size / 2.0 - uv[1] * drawH);
+					ox = Math.max(x + size - drawW, Math.min(x, ox));
+					oy = Math.max(y + size - drawH, Math.min(y, oy));
 				}
 			}
 			ctx.enableScissor(x, y, x + size, y + size);
 			// A dynamic texture is not in the GUI sprite atlas, so draw it as a plain
 			// texture with the full image size. drawGuiTexture would show the missing
 			// purple-black texture for an id that is not a sprite.
-			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, MAP_ID, ox, oy, 0.0f, 0.0f, drawSize, drawSize, mapTexW, mapTexH);
+			ctx.drawTexture(RenderPipelines.GUI_TEXTURED, MAP_ID, ox, oy, 0.0f, 0.0f, drawW, drawH, mapTexW, mapTexH);
 			ctx.disableScissor();
-			drawPlayerMarker(ctx, mc, x, y, size, ox, oy, drawSize);
+			drawPlayerMarker(ctx, mc, x, y, size, ox, oy, drawW, drawH);
 			drawRegionLabel(ctx, mc, x, y, size);
 		} else {
 			// Honest empty state: no map image provided yet.
@@ -727,6 +734,9 @@ public final class HudManager {
 			ctx.fill(x, y, x + 1, y + size, border);
 			ctx.fill(x + size - 1, y, x + size, y + size, border);
 		}
+		if (bool("hud.map.legend", true) && mapLoaded) {
+			drawRegionLegend(ctx, mc, x, y, size, bg, border);
+		}
 		setBounds(3, x, y, size, size);
 	}
 
@@ -756,14 +766,55 @@ public final class HudManager {
 		return new double[] { u, v };
 	}
 
+	/** Reads one colour per region name from the map image: the centre of a cell with that name. */
+	private static void sampleRegionColors(NativeImage img) {
+		java.util.Arrays.fill(REGION_COLORS, 0);
+		int w = img.getWidth();
+		int h = img.getHeight();
+		if (w <= 0 || h <= 0) return;
+		for (int row = 0; row < DonutRegions.GRID; row++) {
+			for (int col = 0; col < DonutRegions.GRID; col++) {
+				int idx = DonutRegions.nameIndexAtCell(col, row);
+				if (idx < 0 || idx >= REGION_COLORS.length || REGION_COLORS[idx] != 0) continue;
+				int px = Math.min(w - 1, (int) ((col + 0.5) * w / DonutRegions.GRID));
+				int py = Math.min(h - 1, (int) ((row + 0.5) * h / DonutRegions.GRID));
+				int c = img.getColorArgb(px, py);
+				if (c != 0) REGION_COLORS[idx] = 0xFF000000 | (c & 0xFFFFFF);
+			}
+		}
+	}
+
+	/** Colour legend under the map: one colour square and name for each region. */
+	private static void drawRegionLegend(DrawContext ctx, MinecraftClient mc, int x, int y, int size, int bg, int border) {
+		ThemeManager.Palette pal = ThemeManager.palette();
+		int names = DonutRegions.REGION_NAMES.length;
+		int lineH = 10;
+		int top = y + size + 8;
+		int totalH = names * lineH + 8;
+		ctx.fill(x, top, x + size, top + totalH, bg);
+		if (bool("hud.map.border", true)) {
+			ctx.fill(x, top, x + size, top + 1, border);
+			ctx.fill(x, top + totalH - 1, x + size, top + totalH, border);
+			ctx.fill(x, top, x + 1, top + totalH, border);
+			ctx.fill(x + size - 1, top, x + size, top + totalH, border);
+		}
+		for (int i = 0; i < names; i++) {
+			int ly = top + 5 + i * lineH;
+			int c = REGION_COLORS[i] != 0 ? REGION_COLORS[i] : pal.muted;
+			ctx.fill(x + 4, ly, x + 12, ly + 8, 0xFF000000);
+			ctx.fill(x + 5, ly + 1, x + 11, ly + 7, c);
+			ctx.drawText(mc.textRenderer, DonutRegions.REGION_NAMES[i], x + 15, ly, elemColor("map", pal.text), false);
+		}
+	}
+
 	/** Draws your position dot and a facing pointer on the map. */
 	private static void drawPlayerMarker(DrawContext ctx, MinecraftClient mc, int x, int y, int size,
-			int ox, int oy, int drawSize) {
-		if (mc.player == null || drawSize <= 0) return;
+			int ox, int oy, int drawW, int drawH) {
+		if (mc.player == null || drawW <= 0 || drawH <= 0) return;
 		double[] uv = worldToMap(mc.player.getX(), mc.player.getZ());
 		if (uv == null) return;
-		int mx = ox + (int) Math.round(uv[0] * drawSize);
-		int my = oy + (int) Math.round(uv[1] * drawSize);
+		int mx = ox + (int) Math.round(uv[0] * drawW);
+		int my = oy + (int) Math.round(uv[1] * drawH);
 		if (mx < x || mx > x + size || my < y || my > y + size) return;
 		// Facing pointer: north (-Z) is up on the map, yaw 0 faces south (+Z).
 		double yaw = Math.toRadians(mc.player.getYaw());
