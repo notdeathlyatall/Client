@@ -431,6 +431,7 @@ public final class HudManager {
 			case COMBAT -> 0xFFFF6B81;
 			case MOVEMENT -> 0xFF4ADE80;
 			case RENDER -> 0xFF60A5FA;
+			case VISUALS -> 0xFFE879F9;
 			case UTILITY -> 0xFFFBBF24;
 			case WORLD -> 0xFF34D399;
 			case INVENTORY -> 0xFFF472B6;

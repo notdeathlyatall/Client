@@ -1,14 +1,14 @@
 # NYX Click GUI
 
-A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated purple and black click GUI.
+A Fabric client mod for Minecraft **1.21.11** (Java 21). It adds a pixelated purple and black click GUI. New code is written in Kotlin.
 
 ## Features
 
 - Opens and closes with **Right Alt** by default. It works while you play, not only in menus.
-- Left sidebar with sections: **Combat, Movement, Render, Utility, World, Inventory, Network, Minigames, Other, Macro, Donut SMP**, plus **ALL**, **ENABLED** and **FAVORITES**.
+- Left sidebar with sections: **Combat, Movement, Render, Visuals, Utility, World, Inventory, Network, Minigames, Other, Macro, Donut SMP**, plus **ALL**, **ENABLED** and **FAVORITES**.
 - **MACRO** is a new section for macro modules. It is empty for now.
 - **Search bar** under the header: type to filter modules in the open section.
-- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**. Utility: **Scaffold** (modes Legit, GodBridge, TellyBridge), **AutoMace**, **SpearLunge**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
+- Combat modules: **AimAssist**, **AutoClicker**, **BlockHit**, **Triggerbot**, **HitFlick**. Movement: **Snap Tap**. Utility: **Scaffold** (modes Legit, GodBridge, TellyBridge), **AutoMace**, **SpearLunge**, **PearlCatch**, **Free Look**, **Free Cam**. Network: **BackTrack**. Visuals: **Hand Aura**, **Custom Sky**. Modules have toggles, sliders, mode selectors, multi-select lists and text lists.
 - **Settings** tab with a **Menu Key** row: click the key button, then press the new key or click a mouse button. **Reset** sets it back to Right Alt. Esc cancels while it waits for a key.
 - Rounded glass window and panels, a profile card at the top of the sidebar, pixel icons for every section, a big page title with the search box on the right, rounded module cards, pill switches, soft sliders and rounded dropdowns. Text uses Minecraft's pixel font.
 - Config is saved to `config/nyx.json` (keybind and module values).
@@ -164,6 +164,7 @@ Flicks your real camera off the target and back during an attack. Works for manu
 | Ignore Naked | toggle | off | Ignore targets with no armor. |
 | Ignore Behind Walls | toggle | on | Ignore targets you cannot see. |
 | Angle | slider 0–360 deg | 90 deg | Flick direction: 0 = no offset, 90 = right, 180 = toward the target, 270 = left. |
+| Flick Ticks | slider 1–20 t | 2 t | How many client ticks the camera stays at the flick angle. While it stays, the game itself keeps sending the flicked look in its normal movement packets, after the attack packet. |
 | Chance | slider 0–100 % | 100 % | Chance that HitFlick starts on a valid attack. |
 | Flick Delay | slider 0–1000 ms | 100 ms | Minimum delay between HitFlick attempts. |
 | Randomize Offset | toggle | off | Randomizes the Angle for each flick. |
@@ -223,19 +224,19 @@ The module picks the spear with the highest Lunge level in your hotbar. A plain 
 
 ### Utility — PearlCatch
 
-Throws a wind charge and an ender pearl so the pearl catches the wind charge in the air, redirecting its flight. Press the module bind while PearlCatch is on to start. The bind does not turn the module off while it is on: it is the start key, like SpearLunge. Turn PearlCatch on and off in the Click GUI. An ender pearl and a wind charge must both be in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and stays on. Press the bind again to run it again. Each throw is a normal right click through the vanilla mouse handler.
+Throws an ender pearl first, then a wind charge that meets the pearl in the air and gets caught by it, so the pearl is redirected. Press the module bind while PearlCatch is on to start. The bind does not turn the module off while it is on: it is the start key, like SpearLunge. Turn PearlCatch on and off in the Click GUI. An ender pearl and a wind charge must both be in your hotbar. Nothing is thrown if a catch is unlikely. After the sequence, PearlCatch restores your original hotbar slot and stays on. Press the bind again to run it again. Each throw is a normal right click through the vanilla mouse handler.
 
-The pearl aims at the real wind charge in the air, using tick by tick path prediction with the real game physics (pearl: speed 1.5, drag 0.99, gravity 0.03; wind charge: speed 1.5, drag 0.95, no gravity). The wind charge is slower, so the pearl catches up to it. For this reason a wind charge that goes a little to the side still gets caught.
+Pearl first, wind charge second. The pearl flies with the real game physics (speed 1.5, drag 0.99, gravity 0.03). After Charge Delay ticks PearlCatch predicts where the pearl will be (wind charge: speed 1.5, drag 0.95, no gravity) and aims the wind charge at that point, so the wind charge catches the pearl from behind. The path is checked for blocks before the pearl is thrown.
 
 | Setting | type | default | Meaning |
 | --- | --- | --- | --- |
-| Aim Mode | UPWARD / CURRENT | UPWARD | UPWARD: throws the wind charge straight up, then throws the pearl up to catch it. CURRENT: throws the wind charge in the direction you are looking, then aims the pearl at it. |
-| Aim Speed | slider 1–100 % | 35 % | How quickly PearlCatch aims the pearl throw. Low = slow, high = fast. |
+| Aim Mode | UPWARD / CURRENT | UPWARD | UPWARD: throws the pearl straight up, then aims the wind charge at the pearl. CURRENT: throws the pearl in the direction you are looking, then aims the wind charge at the pearl. |
+| Aim Speed | slider 1–100 % | 35 % | How quickly PearlCatch turns your view to the throw. Low = slow, high = fast. |
 | Silent Aim | toggle | off | Turns your view only for the throw and puts it back after. Your camera does not stay on the aim. |
-| Charge Delay | slider 0–20 t | 6 t | How many ticks PearlCatch waits after throwing the wind charge before throwing the pearl. |
+| Charge Delay | slider 0–20 t | 6 t | How many ticks PearlCatch waits after throwing the pearl before throwing the wind charge. |
 | Notifications | toggle | on | Shows a notification when a catch fails. |
 
-Array list value **PEARLCATCH // STATE** shows `WIND`, `CHARGE`, `AIM` or `DONE` while the sequence runs.
+Array list value **PEARLCATCH // STATE** shows `PEARL`, `CHARGE`, `AIM` or `DONE` while the sequence runs.
 
 ### Utility — Free Look
 
@@ -250,6 +251,51 @@ Detaches the camera from your body. The movement keys, Space and Shift move the 
 | Speed | slider 1–40 m/s | 12 m/s | Camera move speed in blocks per second. |
 
 Array list value **FREE CAM // DISTANCE** shows the distance from your body to the camera, for example `4.2m`.
+
+### Network — BackTrack
+
+Delays the position updates of a player you attack while they move away, so your client keeps seeing the older server-side position. The hold starts by itself when you attack a target: the target must be inside Target Distance, moving away from you and attacked recently. The held position packets are applied after Latency, so the game goes on normally. A Cooldown blocks a new hold for a while after the last hold ended. BackTrack sends nothing to the server.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Latency | slider 0–1000 ms | 100 ms | How long the position updates are delayed. |
+| Target Distance | slider 1–20 m | 8 m | Maximum distance to the target for the hold to start. |
+| Cooldown | slider 0–30 s | 5 s | Seconds to wait before BackTrack can hold again after the last hold ended. |
+| Render Server Pos | toggle | on | Draws a box at the delayed server-side position while updates are held. |
+| Color | text | #55FFFF | Box color as hex. `#RRGGBB` or `#AARRGGBB`. |
+
+### Visuals — Hand Aura
+
+Glowing particles around your first person hands. They are drawn in the hand's own matrix space at the end of the vanilla first person item render, so they follow the hands through swings and use animations.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Style | DEFAULT / FLAME / ELECTRIC / MAGIC / PULSE / NEBULA | DEFAULT | DEFAULT: soft orbit. FLAME: fast rising warm sparks. ELECTRIC: jittering blue white. MAGIC: slow purple spiral. PULSE: breathing light. NEBULA: slow drifting mixed hues. |
+| Hands | BOTH / LEFT / RIGHT | BOTH | Which hands get the aura. |
+| Count | slider 1–64 | 24 | How many particles orbit each hand. |
+| Spread | slider 0.05–1 | 0.5 | How far the particles float from the hand. |
+| Size | slider 0.01–1 | 0.2 | Particle size. |
+| Speed | slider 1–100 % | 35 % | How fast the particles move. |
+| Opacity | slider 0–100 % | 80 % | Particle brightness. 0 = invisible. |
+| Rainbow | toggle | on | Cycles the hue over time instead of using Color. |
+| Color | text | #7F5FFF | Particle color as hex, used when Rainbow is off. |
+
+### Visuals — Custom Sky
+
+Recolors the sky dome and the horizon, hides the sun or the moon, and draws a texture from `config/nyx/sky/` over the sky. The overlay is sky aligned: it turns with the sky like the vanilla sun. Put PNG files in `config/nyx/sky/`. With an empty Overlay Texture name, the first PNG in the folder is used.
+
+| Setting | type | default | Meaning |
+| --- | --- | --- | --- |
+| Sky Mode | OFF / COLOR / GRADIENT / SUNSET / NIGHT / NEBULA / GALAXY | OFF | OFF: vanilla sky. COLOR: one color. GRADIENT: Sky Color towards Horizon Color. SUNSET: warm colors that follow the day. NIGHT: dark night sky. NEBULA and GALAXY: slow hue cycles. |
+| Sky Color | text | #3C6EF0 | Sky color as hex. |
+| Horizon Color | text | #BFD8FF | Horizon color for GRADIENT mode, as hex. |
+| Hide Sun | toggle | off | The vanilla sun does not draw. |
+| Hide Moon | toggle | off | The vanilla moon does not draw. |
+| Sky Overlay | toggle | off | Draws a texture from `config/nyx/sky/` over the sky. |
+| Overlay Texture | text | empty | File name in `config/nyx/sky/`, for example `sky.png`. Empty = the first PNG in the folder. |
+| Overlay Opacity | slider 0–100 % | 100 % | How visible the overlay is. |
+| Overlay Size | slider 1–100 | 10 | How large the overlay is, in blocks. |
+| Overlay Spin | slider 0–360 | 30 | Degrees per minute that the overlay turns with the sky. 0 = fixed. |
 
 ### Other GUI additions
 
@@ -282,7 +328,7 @@ Open **Settings > HUD**. All HUD state saves in `config/nyx.json`.
 
 - **HUD ENABLED**, **GLOBAL SCALE**, **GLOBAL OPACITY**, **ELEMENT SPACING**.
 - Expandable sections: **FPS COUNTER** (show, format `FPS: 240` / `240 FPS` / `240`, update interval in frames, background, border, HEX color override), **PING COUNTER** (show, label, background, border, HEX color override), **ARRAY LIST** (show, alignment, text size, item gap, padding, animation speed, background, border, suffix, per-module values, category colors, HEX color override), **DONUT SMP REGION MAP** (show, size, zoom, opacity, rounded corners, border, HEX color), **BLOCK COUNT** (show, background, border, HEX color), **NOTIFICATIONS** (show, show time in seconds, notification sound, background, border, title HEX color).
-- **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`, `GODBRIDGE` or `TELLYBRIDGE`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`), `HITFLICK // DEGREES` (the Angle, for example `90°`), `AUTOMACE // HIT` (last mace smash result: `HIT` or `MISS`), `SPEARLUNGE // LUNGE` (shows `LUNGE` right after a lunge). Triggerbot has no array list value.
+- **ARRAY LIST VALUES**: click a module value toggle to add it to that module's array list row. Add several values and they show together as `value1, value2`. Values save in config text `hud.arraylist.values.<module>`. Available values: `AIMASSIST // STRENGTH` (the Smoothness value), `AUTOCLICKER // CPS` (live rate), `AUTOCLICKER // LEFT CPS` and `RIGHT CPS` (the min-max range, for example `10-20`), `BLOCKHIT // CHANCE`, `SCAFFOLD // BLOCKS`, `SCAFFOLD // MODE` (shows `LEGIT`, `GODBRIDGE` or `TELLYBRIDGE`), `SNAP TAP // ACTIVE` (shows `ACTIVE` or `INACTIVE`), `HITFLICK // DEGREES` (the Angle, for example `90°`), `AUTOMACE // HIT` (last mace smash result: `HIT` or `MISS`), `SPEARLUNGE // LUNGE` (shows `LUNGE` right after a lunge), `PEARLCATCH // STATE` (shows `PEARL`, `CHARGE`, `AIM` or `DONE`), `FREE LOOK // ACTIVE` (shows `ACTIVE` while it runs), `FREE CAM // DISTANCE` (distance from your body to the camera, for example `4.2m`). Triggerbot, BackTrack, Hand Aura and Custom Sky have no array list value.
 - **HUD EDITOR** button opens grid edit mode: drag any element on the grid (including NOTIFICATIONS), drag the map corner handle to resize, right click an element to reset its position, click **GRID SNAP** in the header or press **G** to toggle snap to grid, **R** resets all positions, **F5** reloads the map image, **Esc** returns to Settings > HUD. Positions clamp to the screen and snap to the screen center when close.
 - FPS comes from Minecraft's own FPS counter. Ping comes from the server player list entry; singleplayer shows `--` and a missing connection shows `N/A`.
 - **Donut SMP region map**: NYX includes a built-in region map image (`assets/nyx/textures/hud/donut_map.png`). It shows the 9 x 9 DonutSMP region grid (region numbers, 50,000 blocks per region) for the Overworld border from -225,000 to 225,000 on X and Z. A red dot marks where you are, and a red arrow with a white edge shows which way you are facing (north is up). A label at the bottom of the map shows your region, for example `REGION 14 - NA WEST`. The region numbers and names are the real DonutSMP Overworld regions, the same 9 x 9 shard grid used by the server's region map. The default world bounds are `-225000,225000,-225000,225000`; config text `hud.map.cal` as `minX,maxX,minZ,maxZ` overrides them for another image. When zoom is above 1, the map pans so your dot stays in the middle. Put your own map at `config/nyx/donut_map.png` to override the built-in image.
@@ -312,5 +358,6 @@ The mod jar is `build/libs/nyx-1.0.0.jar`.
 
 1. Install Fabric Loader 0.20.1 or newer for Minecraft 1.21.11.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.11 in your `mods` folder.
-3. Put `nyx-1.0.0.jar` in your `mods` folder.
-4. Start the game and press **Right Alt**.
+3. Put [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) for 1.21.11 in your `mods` folder. NYX needs it to run.
+4. Put `nyx-1.0.0.jar` in your `mods` folder.
+5. Start the game and press **Right Alt**.

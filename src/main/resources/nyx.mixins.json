@@ -9,8 +9,12 @@
 		"KeyBindingAccessor",
 		"KeyBindingMixin",
 		"ClientConnectionMixin",
+		"ClientPlayNetworkHandlerMixin",
 		"CameraMixin",
-		"EntityMixin"
+		"EntityMixin",
+		"HeldItemRendererMixin",
+		"SkyRenderingMixin",
+		"WorldRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

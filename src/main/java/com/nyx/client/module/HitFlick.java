@@ -40,8 +40,6 @@ import net.minecraft.util.math.MathHelper;
  */
 public final class HitFlick {
 	private static final Random RANDOM = new Random();
-	/** Client ticks the camera stays at the flick angle. Two ticks = about 100 ms. */
-	private static final long HOLD_TICKS = 2L;
 
 	private static boolean flickActive = false;
 	private static boolean blinkStarted = false;
@@ -129,7 +127,7 @@ public final class HitFlick {
 	 * Called after doAttack. Flushes Blink. The flick is kept on every attack:
 	 * on 1.21.11 doAttack returns false for entity hits, so the return value
 	 * must not drop the flick (that removed the camera turn at once). onFrame
-	 * puts the view back after HOLD_TICKS.
+	 * puts the view back after Flick Ticks.
 	 */
 	public static void afterAttack(MinecraftClient client, boolean attacked) {
 		if (blinkStarted) {
@@ -143,8 +141,13 @@ public final class HitFlick {
 		if (!flickActive) return;
 		Module m = Modules.get(Modules.HIT_FLICK);
 		ClientPlayerEntity p = client == null ? null : client.player;
+		// Flick Ticks: how many client ticks the camera stays at the flick
+		// angle. Longer holds keep the flicked look on the server for longer,
+		// because the game keeps sending the flicked look in its movement
+		// packets while the camera is turned.
+		long holdTicks = m == null ? 2L : Math.max(1L, Math.round(num(m, "flick_ticks")));
 		if (p == null || m == null || !m.isEnabled()
-				|| p.age < flickTick || p.age >= flickTick + HOLD_TICKS) {
+				|| p.age < flickTick || p.age >= flickTick + holdTicks) {
 			restore(p);
 		}
 	}

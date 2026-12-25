@@ -20,6 +20,9 @@ public final class Modules {
 	public static final String FREE_LOOK = "free_look";
 	public static final String FREE_CAM = "free_cam";
 	public static final String SCAFFOLD = "scaffold";
+	public static final String BACK_TRACK = "back_track";
+	public static final String HAND_AURA = "hand_aura";
+	public static final String CUSTOM_SKY = "custom_sky";
 
 	private static final List<Module> ALL = new ArrayList<>();
 
@@ -116,6 +119,7 @@ public final class Modules {
 				.option(Option.toggle("ignore_naked", "Ignore Naked", "Ignore targets with no armor.").group("TARGET SETTINGS"))
 				.option(Option.toggle("ignore_behind_walls", "Ignore Behind Walls", "Ignore targets you cannot see.", true).group("TARGET SETTINGS"))
 				.option(Option.slider("angle", "Angle", "Flick direction in degrees. 0 = no offset, 90 = right, 180 = toward the target, 270 = left.", 0, 360, 5, 90, " deg"))
+				.option(Option.slider("flick_ticks", "Flick Ticks", "How many client ticks the camera stays at the flick angle. While it stays, the game itself keeps sending the flicked look in its normal movement packets, after the attack packet.", 1, 20, 1, 2, " t"))
 				.option(Option.slider("chance", "Chance", "Chance that HitFlick starts on a valid attack.", 0, 100, 5, 100, "%"))
 				.option(Option.slider("flick_delay", "Flick Delay", "Minimum delay between HitFlick attempts.", 0, 1000, 50, 100, "ms"))
 				.option(Option.toggle("randomize_offset", "Randomize Offset", "Randomizes the Angle for each flick."))
@@ -202,6 +206,39 @@ public final class Modules {
 				.option(Option.slider("pitch_min", "Pitch Min", "Only sneaks while you look within the Pitch range. Straight down = 90, straight up = -90.", -90, 90, 1, -90, " deg").group("CONDITIONAL").showWhen("conditional", "ON"))
 				.option(Option.slider("pitch_max", "Pitch Max", "Only sneaks while you look within the Pitch range. Straight down = 90, straight up = -90.", -90, 90, 1, 90, " deg").group("CONDITIONAL").showWhen("conditional", "ON"))
 				.option(Option.toggle("block_count", "Block Count", "Show the placeable block count HUD at the center of the screen.", true)));
+
+		// NETWORK
+		ALL.add(Module.toggle(BACK_TRACK, "BackTrack", "Delays the position updates of a player you attack while they move away, so your client sees the older server-side position. The updates are applied after the Latency. Press nothing: BackTrack arms itself when you attack.", Category.NETWORK)
+				.option(Option.slider("latency", "Latency", "How long the position updates are delayed, in milliseconds.", 0, 1000, 50, 100, "ms"))
+				.option(Option.slider("target_distance", "Target Distance", "Maximum distance to the target for the hold to start.", 1.0, 20.0, 0.5, 8.0, "m"))
+				.option(Option.slider("cooldown", "Cooldown", "Seconds to wait before BackTrack can hold again after the last hold ended.", 0, 30, 1, 5, "s"))
+				.option(Option.toggle("render_server_pos", "Render Server Pos", "Draws a box at the delayed server-side position while updates are held.", true))
+				.option(Option.text("color", "Color", "Box color as hex. #RRGGBB or #AARRGGBB.", "#55FFFF")));
+
+		// VISUALS
+		ALL.add(Module.toggle(HAND_AURA, "Hand Aura", "Glowing particles around your first person hands. They follow the hands through swings and use animations. The particles are drawn in the hand's own matrix space.", Category.VISUALS)
+				.option(Option.mode("style", "Style", "DEFAULT: soft orbit. FLAME: fast rising warm sparks. ELECTRIC: jittering blue white. MAGIC: slow purple spiral. PULSE: breathing light. NEBULA: slow drifting mixed hues.", "DEFAULT", "FLAME", "ELECTRIC", "MAGIC", "PULSE", "NEBULA"))
+				.option(Option.mode("hands", "Hands", "Which hands get the aura.", "BOTH", "LEFT", "RIGHT"))
+				.option(Option.slider("count", "Count", "How many particles orbit each hand.", 1, 64, 1, 24, ""))
+				.option(Option.slider("spread", "Spread", "How far the particles float from the hand.", 0.05, 1.0, 0.05, 0.5, ""))
+				.option(Option.slider("size", "Size", "Particle size.", 0.01, 1.0, 0.01, 0.2, ""))
+				.option(Option.slider("speed", "Speed", "How fast the particles move.", 1, 100, 1, 35, "%"))
+				.option(Option.slider("opacity", "Opacity", "Particle brightness. 0 = invisible.", 0, 100, 5, 80, "%"))
+				.option(Option.toggle("rainbow", "Rainbow", "Cycles the hue over time instead of using the Color below.", true))
+				.option(Option.text("color", "Color", "Particle color as hex, used when Rainbow is off. #RRGGBB or #AARRGGBB.", "#7F5FFF")));
+
+		// VISUALS
+		ALL.add(Module.toggle(CUSTOM_SKY, "Custom Sky", "Recolors the sky dome and the horizon, hides the sun or the moon, and draws a texture from config/nyx/sky/ over the sky. The overlay is sky aligned: it turns with the sky like the vanilla sun.", Category.VISUALS)
+				.option(Option.mode("sky_mode", "Sky Mode", "OFF: vanilla sky. COLOR: one color. GRADIENT: Sky Color towards Horizon Color. SUNSET: warm colors that follow the day. NIGHT: dark night sky. NEBULA and GALAXY: slow hue cycles.", "OFF", "COLOR", "GRADIENT", "SUNSET", "NIGHT", "NEBULA", "GALAXY"))
+				.option(Option.text("sky_color", "Sky Color", "Sky color as hex. #RRGGBB or #AARRGGBB.", "#3C6EF0"))
+				.option(Option.text("sky_color_2", "Horizon Color", "Horizon color for the GRADIENT mode, as hex.", "#BFD8FF"))
+				.option(Option.toggle("hide_sun", "Hide Sun", "The vanilla sun does not draw."))
+				.option(Option.toggle("hide_moon", "Hide Moon", "The vanilla moon does not draw."))
+				.option(Option.toggle("overlay", "Sky Overlay", "Draws a texture from config/nyx/sky/ over the sky."))
+				.option(Option.text("overlay_texture", "Overlay Texture", "File name in config/nyx/sky/, for example sky.png. Empty = the first PNG in the folder.").showWhen("overlay", "ON"))
+				.option(Option.slider("overlay_opacity", "Overlay Opacity", "How visible the overlay is.", 0, 100, 5, 100, "%").showWhen("overlay", "ON"))
+				.option(Option.slider("overlay_scale", "Overlay Size", "How large the overlay is, in blocks.", 1, 100, 1, 10, "").showWhen("overlay", "ON"))
+				.option(Option.slider("overlay_spin", "Overlay Spin", "Degrees per minute that the overlay turns with the sky. 0 = fixed.", 0, 360, 10, 30, "").showWhen("overlay", "ON")));
 	}
 
 	private Modules() {
